@@ -37,6 +37,26 @@ final class DataGrid
         return $this->source->fetch(new GridQuery($this->definition, $this->definition->stateFromQuery($queryParameters)));
     }
 
+    /**
+     * Revalidates and runs the row or bulk action posted by this grid's own forms.
+     *
+     * @param array<mixed> $post
+     */
+    public function handleAction(
+        array $post,
+        string $method,
+        CsrfVerifierInterface $csrf,
+        RecordAuthorizerInterface $authorizer,
+        string $csrfFieldName = 'csrf_token',
+        ActionDispatcher $dispatcher = new ActionDispatcher(),
+    ): ActionResult {
+        if (!$this->source instanceof RecordLookupInterface) {
+            throw new \LogicException('Grid actions require a data source that implements RecordLookupInterface.');
+        }
+
+        return $dispatcher->dispatchPost($this->definition, $this->source, $post, $method, $csrf, $authorizer, $csrfFieldName);
+    }
+
     public function source(): DataSourceInterface
     {
         return $this->source;

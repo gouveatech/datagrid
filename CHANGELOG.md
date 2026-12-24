@@ -2,4 +2,15 @@
 
 ## 0.1.0 — unreleased candidate
 
+- Independent P2 audit (GT-FRAMEWORK-049) changes before the first release:
+  - Grid ids no longer accept `_`, and definitions reject filters that would share a query parameter, so state of one grid or filter can no longer be read by another.
+  - Numeric select/multi option values (for example `"10"`) no longer raise a `TypeError`; boolean, numeric select and multi filters keep their selected state in the rendered form.
+  - Row and bulk action forms carry the grid state and grid-scoped fields (`gtg_<id>_action`, `gtg_<id>_record_id`, `gtg_<id>_confirmed`); new `DataGrid::handleAction()` and `ActionDispatcher::dispatchPost()` rebuild the rendered page, so actions work beyond page 1 and stay bound to it.
+  - `GridAction::visibleWhen` is enforced on the freshly loaded record before a handler runs.
+  - Rendering actions without a resolvable record id fails instead of posting a placeholder id; grids with bulk actions cannot offer pages above `ActionDispatcher::MAX_SELECTION` (100).
+  - Search and filter text rejects control characters (PostgreSQL refuses NUL bytes).
+  - A page beyond the last one links back to real pages.
+  - Confirmation checkbox ids are unique across grids on one page.
+  - CSV neutralizes tab/CR-led and full-width formula cells and keeps plain decimals such as `-12.50`.
+  - Dark theme: header cells, inputs, selects and buttons keep WCAG AA contrast with and without application tokens.
 - Add PHP-first grid definitions, DataLayer pagination, bounded in-memory fixtures, validated per-grid URL state, accessible server-rendered tables, POST action dispatch, optional UI Live frames and bounded authorized CSV streaming.

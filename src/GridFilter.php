@@ -10,10 +10,10 @@ final class GridFilter
 {
     public const KINDS = ['text', 'number', 'date', 'boolean', 'select', 'multi', 'range', 'nullable'];
 
-    /** @var array<string, string> */
+    /** @var array<int|string, string> PHP stores numeric option values such as "10" as integer keys. */
     public readonly array $options;
 
-    /** @param array<string, string> $options value => label */
+    /** @param array<int|string, string> $options value => label */
     public function __construct(
         public readonly string $id,
         public readonly string $label,
@@ -37,7 +37,7 @@ final class GridFilter
             throw new \GouveaTech\DataGrid\Exception\InvalidDefinitionException('A filter can define at most 100 options.');
         }
         foreach ($options as $value => $optionLabel) {
-            if (preg_match('/\A[a-zA-Z0-9_-]{1,64}\z/D', $value) !== 1
+            if (preg_match('/\A[a-zA-Z0-9_-]{1,64}\z/D', (string) $value) !== 1
                 || strlen($optionLabel) > 200
             ) {
                 throw new \GouveaTech\DataGrid\Exception\InvalidDefinitionException('Filter options must use short identifiers and labels at most 200 bytes.');
@@ -114,8 +114,8 @@ final class GridFilter
 
     private function assertScalarFilterValue(string $value): void
     {
-        if (strlen($value) > 200 || preg_match('//u', $value) !== 1) {
-            throw new InvalidGridStateException('Filter values must be valid UTF-8 and at most 200 bytes.');
+        if (strlen($value) > 200 || !GridDefinition::isSafeText($value)) {
+            throw new InvalidGridStateException('Filter values must be valid UTF-8 without control characters and at most 200 bytes.');
         }
         if ($this->kind === 'number' && preg_match('/\A-?(?:0|[1-9][0-9]*)(?:\.[0-9]{1,8})?\z/D', $value) !== 1) {
             throw new InvalidGridStateException('Numeric filters require a finite decimal value.');
@@ -131,8 +131,8 @@ final class GridFilter
 
     private function assertRangeValue(string $value): void
     {
-        if (strlen($value) > 200 || preg_match('//u', $value) !== 1) {
-            throw new InvalidGridStateException('Range values must be valid UTF-8 and at most 200 bytes.');
+        if (strlen($value) > 200 || !GridDefinition::isSafeText($value)) {
+            throw new InvalidGridStateException('Range values must be valid UTF-8 without control characters and at most 200 bytes.');
         }
         if ($this->rangeType === 'number' && preg_match('/\\A-?(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,8})?\\z/D', $value) !== 1) {
             throw new InvalidGridStateException('Numeric range filters require finite decimal values.');

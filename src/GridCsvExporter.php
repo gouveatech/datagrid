@@ -89,7 +89,15 @@ final class GridCsvExporter
         if (preg_match('//u', $value) !== 1) {
             return '[invalid UTF-8]';
         }
-        if (preg_match('/\A(?:[\x00-\x20\x7f]|\x{FEFF}|\p{Z})*[=+\-@]/u', $value) === 1) {
+        // A plain decimal such as "-12.50" cannot run as a formula; keeping it intact preserves numeric data.
+        if (preg_match('/\A-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?\z/D', $value) === 1) {
+            return $value;
+        }
+        // Formula triggers (also full-width forms), optionally behind blanks or invisible characters, and cells
+        // that begin with tab or carriage return, which spreadsheets may strip before evaluating the rest.
+        if (preg_match('/\A(?:[\x00-\x20\x7f]|\x{FEFF}|\x{200B}|\x{200C}|\x{200D}|\x{2060}|\p{Z})*[=+\-@\x{FF1D}\x{FF0B}\x{FF0D}\x{FF20}]/u', $value) === 1
+            || preg_match('/\A[\t\r]/', $value) === 1
+        ) {
             return "'" . $value;
         }
         return $value;

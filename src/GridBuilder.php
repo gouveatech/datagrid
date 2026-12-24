@@ -25,8 +25,8 @@ final class GridBuilder
 
     public function __construct(private readonly string $id, private readonly string $title)
     {
-        if (!GridDefinition::isIdentifier($id)) {
-            throw new InvalidDefinitionException('Grid ids must start with a lowercase letter and use only letters, digits, hyphens and underscores.');
+        if (!GridDefinition::isGridId($id)) {
+            throw new InvalidDefinitionException('Grid ids must start with a lowercase letter and use only lowercase letters, digits and hyphens.');
         }
     }
 
@@ -55,7 +55,7 @@ final class GridBuilder
         return $this;
     }
 
-    /** @param array<string, string> $options */
+    /** @param array<int|string, string> $options */
     public function filter(string $id, string $label, string $field, string $kind = 'text', array $options = [], string $rangeType = 'number'): self
     {
         $this->filters[] = new GridFilter($id, $label, $field, $kind, $options, $rangeType);

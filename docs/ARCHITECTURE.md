@@ -14,14 +14,14 @@
 - `GridState`, `GridQuery`, `GridResult`, `GridSelection`
 - `DataSourceInterface`, `RecordLookupInterface`, `CellFormatterInterface`, `GridRendererInterface`
 - `DataLayerDataSource`, `ArrayDataSource`, `HtmlGridRenderer`
-- `ActionDispatcher`, CSRF and authorization interfaces
+- `ActionDispatcher` (`dispatchPost()`, `dispatch()`, `bulkIdsFromPost()`, `MAX_SELECTION`), `DataGrid::handleAction()`, CSRF and authorization interfaces
 - `GridCsvExporter` and a required export authorization interface
 
 Definitions and result objects are readonly. The builder is a local construction helper; it is not a request-time service registry. There is no static mutable grid state.
 
 ## State and navigation
 
-Every grid has its own `gtg_<id>_` namespace. State supports page, allowed request page size, bounded search, three allowlisted sort keys, typed filters and visible columns. `GridQuery` validates directly constructed state against the definition too. At least the first visible column remains present. Link generation keeps other scalar query namespaces so grids on one page do not erase one another. Invalid state is rejected; routes should map the exception to HTTP 400.
+Every grid has its own `gtg_<id>_` namespace (`GridDefinition::parameterPrefix()`). Grid ids exclude `_`, and the definition rejects filters that would generate the same parameter name. State supports page, allowed request page size, bounded search, three allowlisted sort keys, typed filters and visible columns. `GridQuery` validates directly constructed state against the definition too. At least the first visible column remains present. Link generation keeps other scalar query namespaces so grids on one page do not erase one another. Invalid state is rejected; routes should map the exception to HTTP 400.
 
 Search and filter values are parameters. Search uses SQL `LIKE` with `%term%`; wildcard characters affect match semantics but cannot escape the bound parameter. DataLayer owns identifier quoting and database pagination. A unique identity field is appended to sorting for stable boundaries when the database contents are unchanged. Updates/deletes between requests can still move records across pages; the grid does not claim snapshot isolation.
 
@@ -45,6 +45,6 @@ These packages are not mandatory runtime dependencies, avoiding cycles and keepi
 
 ## Export and action boundaries
 
-Actions are callbacks registered by the application. Dispatch requires POST, CSRF, explicit destructive confirmation, a current-page selection, a new scoped lookup and an allow decision for every row. The application still owns transaction boundaries, domain validation, response handling and audit logging.
+Actions are callbacks registered by the application. Row and bulk forms carry the grid state and grid-scoped action fields; `DataGrid::handleAction()` verifies POST and CSRF, resolves the action from the definition and rebuilds the rendered page from the posted state. Dispatch then requires explicit destructive confirmation, a current-page selection, a new scoped lookup, a true `visibleWhen` on the fresh record and an allow decision for every row. The application still owns transaction boundaries, domain validation, response handling and audit logging.
 
-CSV is an iterable of row-sized strings, capped at 10,000 rows and 200 rows per source page by default. The caller streams each yield. Formula-leading cells are neutralized. Sensitive and hidden columns are absent and authorization is checked for each exported cell.
+CSV is an iterable of row-sized strings, capped at 10,000 rows and 200 rows per source page by default. The caller streams each yield. Formula-leading cells (also full-width, tab- and CR-led) are neutralized; plain decimals are kept. Offset pages are read sequentially, so a consistent file needs a snapshot transaction around the export. Sensitive and hidden columns are absent and authorization is checked for each exported cell.

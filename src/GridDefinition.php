@@ -36,7 +36,7 @@ final class GridDefinition
         public readonly int $maxPage = 1_000_000,
         public readonly int $maxSearchLength = 200,
     ) {
-        if (!self::isIdentifier($id) || strlen($title) > 200 || $columns === [] || count($columns) > 100) {
+        if (!self::isGridId($id) || strlen($title) > 200 || $columns === [] || count($columns) > 100) {
             throw new InvalidDefinitionException('Grid id, title or columns are invalid.');
         }
         $this->columnsById = [];
@@ -72,6 +72,10 @@ final class GridDefinition
         if (count($bulkEndpoints) > 1) {
             throw new InvalidDefinitionException('Bulk actions in one grid must share a single endpoint.');
         }
+        if ($bulkEndpoints !== [] && $pageSizes !== [] && max($pageSizes) > ActionDispatcher::MAX_SELECTION) {
+            throw new InvalidDefinitionException('Grids with bulk actions cannot offer pages larger than the action selection limit.');
+        }
+        $this->assertUniqueParameterNames($filters);
         if (count($filters) > 50 || count($actions) > 50 || count($searchFields) > 20) {
             throw new InvalidDefinitionException('Grid filter, action or search field limit exceeded.');
         }
@@ -108,6 +112,46 @@ final class GridDefinition
     public static function isIdentifier(string $value): bool
     {
         return preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D', $value) === 1;
+    }
+
+    /**
+     * Grid ids exclude "_" so that the "gtg_<grid>_" parameter prefix of one grid can never be a prefix of
+     * another grid's parameters on the same page.
+     */
+    public static function isGridId(string $value): bool
+    {
+        return preg_match('/\A[a-z][a-z0-9-]{0,63}\z/D', $value) === 1;
+    }
+
+    /** Valid UTF-8 without C0 control characters or DEL, which several databases reject or mis-handle. */
+    public static function isSafeText(string $value): bool
+    {
+        return preg_match('//u', $value) === 1 && preg_match('/[\x00-\x1F\x7F]/', $value) !== 1;
+    }
+
+    public function parameterPrefix(): string
+    {
+        return 'gtg_' . $this->id . '_';
+    }
+
+    /** @param list<GridFilter> $filters */
+    private function assertUniqueParameterNames(array $filters): void
+    {
+        $names = [];
+        foreach ($filters as $filter) {
+            $suffixes = match ($filter->kind) {
+                'multi' => array_map(static fn (int|string $option): string => '_' . $option, array_keys($filter->options)),
+                'range' => ['_from', '_to'],
+                default => [''],
+            };
+            foreach ($suffixes as $suffix) {
+                $name = 'f_' . $filter->id . $suffix;
+                if (isset($names[$name])) {
+                    throw new InvalidDefinitionException('Grid filters ' . $names[$name] . ' and ' . $filter->id . ' would share the query parameter ' . $name . '.');
+                }
+                $names[$name] = $filter->id;
+            }
+        }
     }
 
     public static function isField(string $value): bool
@@ -203,7 +247,7 @@ final class GridDefinition
             throw new InvalidGridStateException('Page size is not enabled for this grid.');
         }
         $search = $this->readString($parameters, $prefix . 'q', '');
-        if (strlen($search) > $this->maxSearchLength || preg_match('//u', $search) !== 1) {
+        if (strlen($search) > $this->maxSearchLength || !self::isSafeText($search)) {
             throw new InvalidGridStateException('Search text is invalid or too long.');
         }
 
@@ -233,7 +277,7 @@ final class GridDefinition
                 foreach ($filter->options as $option => $_label) {
                     $key = $prefix . 'f_' . $filter->id . '_' . $option;
                     if (array_key_exists($key, $parameters) && $this->readString($parameters, $key, '') === '1') {
-                        $selected[] = $option;
+                        $selected[] = (string) $option;
                     }
                 }
                 $normalized = $filter->normalize($selected);

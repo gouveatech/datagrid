@@ -9,6 +9,7 @@ use GouveaTech\DataGrid\CallbackGridExportAuthorizer;
 use GouveaTech\DataGrid\GridCsvExporter;
 use GouveaTech\DataGrid\GridBuilder;
 use GouveaTech\DataGrid\GridQuery;
+use GouveaTech\DataGrid\Tests\Support\DatabaseAudit;
 use GouveaTech\DataLayer\Connection;
 use GouveaTech\DataLayer\ConnectionConfig;
 use PHPUnit\Framework\TestCase;
@@ -60,5 +61,11 @@ final class DataLayerIntegrationTest extends TestCase
         self::assertStringContainsString('Ava', $csv);
         self::assertStringContainsString('Avery', $csv);
         self::assertStringNotContainsString('Ava secret', $csv);
+    }
+
+    public function testSqliteAdversarialPaginationScopeAndActions(): void
+    {
+        $evidence = DatabaseAudit::run(Connection::connect(ConnectionConfig::sqlite()), 'sqlite');
+        self::assertSame(1, $evidence['lowercaseSearchMatches']);
     }
 }

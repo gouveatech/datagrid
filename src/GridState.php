@@ -21,7 +21,7 @@ final class GridState
         public readonly ?array $visibleColumns = null,
     ) {
         if ($page < 1 || $page > 1_000_000 || $perPage < 1 || $perPage > 500
-            || strlen($search) > 200 || preg_match('//u', $search) !== 1
+            || strlen($search) > 200 || !GridDefinition::isSafeText($search)
             || count($sort) > 3 || count($filters) > 50
             || ($visibleColumns !== null && ($visibleColumns === [] || count($visibleColumns) > 100))
         ) {
@@ -59,13 +59,13 @@ final class GridState
             return false;
         }
         if (is_string($value)) {
-            return strlen($value) <= 200 && preg_match('//u', $value) === 1;
+            return strlen($value) <= 200 && GridDefinition::isSafeText($value);
         }
         if (!is_array($value) || count($value) > 100) {
             return false;
         }
         foreach ($value as $entry) {
-            if (!is_string($entry) || strlen($entry) > 200 || preg_match('//u', $entry) !== 1) {
+            if (!is_string($entry) || strlen($entry) > 200 || !GridDefinition::isSafeText($entry)) {
                 return false;
             }
         }

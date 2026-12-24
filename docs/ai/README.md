@@ -5,7 +5,9 @@ Use the public contracts in `src/` and preserve the current separation between q
 - Treat every query parameter and POST field as untrusted.
 - Add database fields to the server-side definition; never accept raw SQL identifiers from a request.
 - Keep a DataLayer query factory scoped to the current tenant and authorization boundary.
-- Recompute current-page membership and authorize each freshly loaded record before an action.
+- Handle grid POSTs with `DataGrid::handleAction()`; it rebuilds the posted page, re-fetches records, re-checks `visibleWhen` and authorizes each record.
+- Grid ids use `[a-z][a-z0-9-]*` (no underscore); do not hand-write `gtg_*` field names in templates.
+- Wrap mutating handlers in the application's transaction and make them idempotent; the package does not lock rows.
 - Keep CSRF verification in the request path and use POST for mutations.
 - Do not turn custom HTML into `TrustedHtml` unless the application has safely constructed it.
 - Do not export hidden, sensitive or unauthorized values.

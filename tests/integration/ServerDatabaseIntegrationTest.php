@@ -7,6 +7,7 @@ namespace GouveaTech\DataGrid\Tests\Integration;
 use GouveaTech\DataGrid\DataLayerDataSource;
 use GouveaTech\DataGrid\GridBuilder;
 use GouveaTech\DataGrid\GridQuery;
+use GouveaTech\DataGrid\Tests\Support\DatabaseAudit;
 use GouveaTech\DataLayer\Connection;
 use GouveaTech\DataLayer\ConnectionConfig;
 use PHPUnit\Framework\TestCase;
@@ -22,6 +23,8 @@ final class ServerDatabaseIntegrationTest extends TestCase
             getenv('GT_TEST_MYSQL_PASSWORD') ?: 'datagrid-test',
         ));
         $this->assertScopedPage($connection, 'mysql');
+        $evidence = DatabaseAudit::run($connection, 'mysql');
+        self::assertSame(1, $evidence['lowercaseSearchMatches']);
     }
 
     public function testPostgresql17PaginationFilterAndTenantScope(): void
@@ -33,6 +36,11 @@ final class ServerDatabaseIntegrationTest extends TestCase
             getenv('GT_TEST_PGSQL_PASSWORD') ?: 'datagrid-test',
         ));
         $this->assertScopedPage($connection, 'pgsql');
+        $evidence = DatabaseAudit::run($connection, 'pgsql');
+        self::assertSame(0, $evidence['lowercaseSearchMatches']);
+        // PostgreSQL rejects NUL in text; the grid refuses it before any query is built.
+        $this->expectException(\GouveaTech\DataGrid\Exception\InvalidGridStateException::class);
+        (new GridBuilder('nul', 'NUL'))->column('name', 'Name', 'name')->searchable('name')->build()->stateFromQuery(['gtg_nul_q' => "a\0"]);
     }
 
     private function assertScopedPage(Connection $connection, string $driver): void

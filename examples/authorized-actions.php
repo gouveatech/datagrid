@@ -4,30 +4,49 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-use GouveaTech\DataGrid\ActionDispatcher;
 use GouveaTech\DataGrid\ArrayDataSource;
 use GouveaTech\DataGrid\CallbackRecordAuthorizer;
 use GouveaTech\DataGrid\CsrfVerifierInterface;
 use GouveaTech\DataGrid\DataGrid;
-use GouveaTech\DataGrid\GridAction;
 use GouveaTech\DataGrid\GridBuilder;
-use GouveaTech\DataGrid\GridSelection;
 
-$source = new ArrayDataSource([['id' => 1, 'name' => 'Ava Example', 'state' => 'active']]);
-$action = new GridAction('disable', 'Disable', '/customers/actions', static fn (array $record): string => 'Queued customer ' . $record['id'], destructive: true, confirmationLabel: 'Confirm disable');
+// Synthetic records only. The source must already be scoped to the authenticated tenant.
+$source = new ArrayDataSource([
+    ['id' => 1, 'name' => 'Ava Example', 'state' => 'active'],
+    ['id' => 2, 'name' => 'Noah Example', 'state' => 'disabled'],
+]);
 $definition = (new GridBuilder('customers', 'Synthetic customers'))
     ->column('name', 'Name', 'name')
-    ->action('disable', 'Disable', '/customers/actions', static fn (array $record): string => 'Queued customer ' . $record['id'], destructive: true, confirmationLabel: 'Confirm disable')
+    ->action(
+        'disable',
+        'Disable',
+        '/customers/actions',
+        static fn (array $record): string => 'Queued customer ' . $record['id'],
+        destructive: true,
+        confirmationLabel: 'Confirm disable',
+        // Evaluated when rendering and again, on the freshly loaded record, before the handler runs.
+        visibleWhen: static fn (array $record): bool => $record['state'] === 'active',
+    )
     ->build();
 $grid = new DataGrid($definition, $source);
 echo $grid->render([], ['baseUrl' => '/customers', 'csrfToken' => 'synthetic-csrf-token']);
 
-// The handler still revalidates a posted selection, CSRF and authorization. This synthetic example does not mutate storage.
-$page = $grid->result();
-$selection = GridSelection::fromResult($page, $source);
+// The POST handler: the action forms carry the grid state, so handleAction() rebuilds the page the user saw,
+// verifies POST + CSRF, confirmation, page-bound ids, fresh records, visibleWhen and per-record authorization.
 $csrf = new class implements CsrfVerifierInterface {
-    public function verify(mixed $candidate): bool { return $candidate === 'synthetic-csrf-token'; }
+    public function verify(mixed $candidate): bool
+    {
+        return is_string($candidate) && hash_equals('synthetic-csrf-token', $candidate);
+    }
 };
 $authorizer = new CallbackRecordAuthorizer(static fn (): bool => true);
-$result = (new ActionDispatcher())->dispatch($action, 'POST', 'synthetic-csrf-token', ['1'], true, $selection, $source, $csrf, $authorizer);
+$post = [
+    'csrf_token' => 'synthetic-csrf-token',
+    'gtg_customers_page' => '1',
+    'gtg_customers_per_page' => '25',
+    'gtg_customers_action' => 'disable',
+    'gtg_customers_record_id' => '1',
+    'gtg_customers_confirmed' => '1',
+];
+$result = $grid->handleAction($post, 'POST', $csrf, $authorizer);
 assert($result->recordIds === ['1']);

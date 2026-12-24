@@ -152,7 +152,7 @@ final class HtmlGridRenderer implements GridRendererInterface
                 $optionId = $id . '-' . $option;
                 $parts[] = Element::render('input', Attributes::of([
                     'type' => 'checkbox', 'id' => $optionId, 'name' => $name . '_' . $option, 'value' => '1',
-                    'checked' => is_array($value) && in_array($option, $value, true),
+                    'checked' => is_array($value) && in_array((string) $option, $value, true),
                 ]));
                 $parts[] = Element::render('label', Attributes::of(['for' => $optionId]), $optionLabel);
             }
@@ -185,7 +185,8 @@ final class HtmlGridRenderer implements GridRendererInterface
             }
             $options = [];
             foreach ($choices as $choice => $choiceLabel) {
-                $options[] = Element::render('option', Attributes::of(['value' => $choice, 'selected' => $choice === $value]), $choiceLabel);
+                // Numeric option values ("0", "1", "10") become integer array keys, so compare as strings.
+                $options[] = Element::render('option', Attributes::of(['value' => (string) $choice, 'selected' => (string) $choice === $value]), $choiceLabel);
             }
             return TrustedHtml::join($label, Element::render('select', Attributes::of(['id' => $id, 'name' => $name]), TrustedHtml::join(...$options)));
         }
@@ -265,7 +266,7 @@ final class HtmlGridRenderer implements GridRendererInterface
                     if ($action->bulk || !$action->isVisibleFor($record)) {
                         continue;
                     }
-                    $actions[] = $this->renderRowAction($action, $record, $csrfToken, $csrfField, $options);
+                    $actions[] = $this->renderRowAction($query, $action, $record, $csrfToken, $csrfField, $options);
                 }
                 $cells[] = Element::render('td', Attributes::of(['data-label' => 'Actions', 'data-priority' => 4]), TrustedHtml::join(...$actions));
             }
@@ -296,6 +297,7 @@ final class HtmlGridRenderer implements GridRendererInterface
         }
         $parts = [
             $this->hidden($csrfField, (string) $csrfToken),
+            ...$this->stateFields($query),
             Element::render('label', Attributes::of(['for' => $id . '-action']), 'Bulk action'),
             Element::render('select', Attributes::of(['id' => $id . '-action', 'name' => 'gtg_' . $definition->id . '_action']), TrustedHtml::join(...$actions)),
             Element::render('button', Attributes::of(['type' => 'submit', 'class' => 'gt-datagrid__button']), 'Apply to selected rows'),
@@ -316,21 +318,23 @@ final class HtmlGridRenderer implements GridRendererInterface
      * @param array<string, mixed> $record
      * @param array<string, mixed> $options
      */
-    private function renderRowAction(GridAction $action, array $record, ?string $csrfToken, string $csrfField, array $options): TrustedHtml
+    private function renderRowAction(GridQuery $query, GridAction $action, array $record, ?string $csrfToken, string $csrfField, array $options): TrustedHtml
     {
         if ($csrfToken === null) {
             throw new InvalidGridStateException('Row actions require a CSRF token.');
         }
+        $prefix = $query->definition->parameterPrefix();
         $id = $this->recordId($record, $options);
         $parts = [
             $this->hidden($csrfField, (string) $csrfToken),
-            $this->hidden('gtg_action', $action->id),
-            $this->hidden('gtg_record_id', $id),
+            ...$this->stateFields($query),
+            $this->hidden($prefix . 'action', $action->id),
+            $this->hidden($prefix . 'record_id', $id),
             Element::render('button', Attributes::of(['type' => 'submit', 'class' => 'gt-datagrid__button']), $action->label),
         ];
         if ($action->destructive) {
-            $confirmId = 'gtg-confirm-' . $action->id . '-' . substr(hash('sha256', $id), 0, 10);
-            $parts[] = Element::render('input', Attributes::of(['type' => 'checkbox', 'id' => $confirmId, 'name' => 'gtg_confirmed', 'value' => '1', 'required' => true]));
+            $confirmId = 'gtg-confirm-' . $query->definition->id . '-' . $action->id . '-' . substr(hash('sha256', $id), 0, 16);
+            $parts[] = Element::render('input', Attributes::of(['type' => 'checkbox', 'id' => $confirmId, 'name' => $prefix . 'confirmed', 'value' => '1', 'required' => true]));
             $parts[] = Element::render('label', Attributes::of(['for' => $confirmId]), $action->confirmationLabel);
         }
         return Element::render('form', Attributes::of(['method' => 'post', 'action' => $action->endpoint, 'class' => 'gt-datagrid__row-action']), TrustedHtml::join(...$parts));
@@ -339,7 +343,9 @@ final class HtmlGridRenderer implements GridRendererInterface
     /** @param array<mixed> $parameters */
     private function renderPagination(GridQuery $query, GridResult $result, string $baseUrl, array $parameters): TrustedHtml
     {
-        if ($result->totalPages() <= 1) {
+        $last = max(1, $result->totalPages());
+        // A page beyond the end (stale link, rows deleted meanwhile) still offers a way back to real pages.
+        if ($last <= 1 && $result->page <= 1) {
             return TrustedHtml::empty();
         }
         $prefix = 'gtg_' . $query->definition->id . '_';
@@ -347,13 +353,13 @@ final class HtmlGridRenderer implements GridRendererInterface
         $items = [];
         $window = 2;
         $pages = [1];
-        for ($page = max(2, $result->page - $window); $page <= min($result->totalPages() - 1, $result->page + $window); $page++) {
+        for ($page = max(2, $result->page - $window); $page <= min($last - 1, $result->page + $window); $page++) {
             $pages[] = $page;
         }
-        $pages[] = $result->totalPages();
+        $pages[] = $last;
         if ($result->hasPreviousPage()) {
             $target = $kept;
-            $target[$prefix . 'page'] = (string) ($result->page - 1);
+            $target[$prefix . 'page'] = (string) min($result->page - 1, $last);
             $items[] = Element::render('li', Attributes::none(), Element::render('a', Attributes::of([
                 'href' => $this->url($baseUrl, $target),
                 'aria-label' => 'Previous page',
@@ -382,6 +388,16 @@ final class HtmlGridRenderer implements GridRendererInterface
             ]), 'Next'));
         }
         return Element::render('nav', Attributes::of(['class' => 'gt-datagrid__pagination', 'aria-label' => 'Grid pages']), Element::render('ul', Attributes::of(['class' => 'gt-datagrid__page-list']), TrustedHtml::join(...$items)));
+    }
+
+    /** @return list<TrustedHtml> The grid state, so the action handler can rebuild the page the user saw. */
+    private function stateFields(GridQuery $query): array
+    {
+        $fields = [];
+        foreach ($query->state->toQueryParameters($query->definition) as $name => $value) {
+            $fields[] = $this->hidden($name, $value);
+        }
+        return $fields;
     }
 
     private function hidden(string $name, string $value, ?string $form = null): TrustedHtml
@@ -454,11 +470,12 @@ final class HtmlGridRenderer implements GridRendererInterface
             throw new InvalidGridStateException('Record id resolver returned an invalid id.');
         }
         foreach (['id', 'uuid', 'key'] as $field) {
-            if (isset($record[$field]) && (is_string($record[$field]) || is_int($record[$field]))) {
+            if (isset($record[$field]) && (is_string($record[$field]) || is_int($record[$field])) && (string) $record[$field] !== '' && strlen((string) $record[$field]) <= 128) {
                 return (string) $record[$field];
             }
         }
-        return 'record';
+        // A placeholder id would make every row action target the same, nonexistent record.
+        throw new InvalidGridStateException('Grid actions need a record id: pass recordIdResolver or use a RecordLookupInterface source.');
     }
 
     /** @param array<string, mixed> $options */

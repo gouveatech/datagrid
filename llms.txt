@@ -5,7 +5,8 @@
 - Start with README.md and docs/ARCHITECTURE.md.
 - Browser state is untrusted. GridDefinition allowlists columns, sort fields and filter values.
 - DataLayerDataSource requires a tenant-scoped QueryBuilder factory and uses Page pagination.
-- Actions require POST, CSRF verification, current-page selection, a fresh scoped lookup and per-record authorization.
+- Actions require POST, CSRF verification, current-page selection, a fresh scoped lookup, visibleWhen on the fresh record and per-record authorization. Use DataGrid::handleAction() in the POST route.
+- Grid ids exclude underscores; colliding filter parameter names are rejected at build time.
 - CSV output is capped, streamed, formula-defended and requires per-cell authorization.
 - UI Live, Authorization, Multitenant and Money are optional integrations.
 - All primary interactions work without JavaScript.

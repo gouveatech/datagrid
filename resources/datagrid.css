@@ -1,7 +1,14 @@
 .gt-datagrid {
-  color: var(--gt-color-text, #1b2430);
-  background: var(--gt-color-surface, #fff);
-  border: 1px solid var(--gt-color-border, #7a8794);
+  /* Internal theme values: application tokens win, then the component's light or dark fallback. */
+  --_gtg-text: var(--gt-color-text, #1b2430);
+  --_gtg-surface: var(--gt-color-surface, #fff);
+  --_gtg-muted: var(--gt-color-surface-muted, color-mix(in srgb, var(--_gtg-text) 8%, var(--_gtg-surface)));
+  --_gtg-border: var(--_gtg-border);
+  --_gtg-link: var(--_gtg-link);
+  --_gtg-focus: var(--_gtg-focus);
+  color: var(--_gtg-text);
+  background: var(--_gtg-surface);
+  border: 1px solid var(--_gtg-border);
   border-radius: var(--gt-radius-md, .5rem);
   padding: 1rem;
   max-inline-size: 100%;
@@ -13,18 +20,18 @@
 .gt-datagrid__filters label, .gt-datagrid__filter-options label, .gt-datagrid__range label { display: inline-block; font-weight: 600; }
 .gt-datagrid__primary-column { display: inline-block; padding: .45rem 0; font-weight: 600; }
 .gt-datagrid__column-toggle { display: inline-flex !important; align-items: center; gap: .35rem; min-block-size: 2.5rem; }
-.gt-datagrid input, .gt-datagrid select, .gt-datagrid button { font: inherit; min-block-size: 2.5rem; max-inline-size: 100%; }
-.gt-datagrid input[type="search"], .gt-datagrid input[type="text"], .gt-datagrid input[type="date"], .gt-datagrid input[type="number"], .gt-datagrid select { border: 1px solid var(--gt-color-border, #657383); border-radius: .25rem; padding: .4rem .6rem; color: inherit; background: var(--gt-color-surface, #fff); }
-.gt-datagrid__button { border: 1px solid currentColor; border-radius: .25rem; padding: .4rem .75rem; color: inherit; background: var(--gt-color-surface, #fff); cursor: pointer; }
-.gt-datagrid a { color: var(--gt-color-link, #0645ad); text-decoration-thickness: .12em; text-underline-offset: .14em; }
-.gt-datagrid :focus-visible { outline: 3px solid var(--gt-color-focus, #005fcc); outline-offset: 2px; }
-.gt-datagrid__filter-options, .gt-datagrid__range { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; min-inline-size: 0; border: 1px solid var(--gt-color-border, #657383); border-radius: .25rem; padding: .5rem; }
+.gt-datagrid input, .gt-datagrid select, .gt-datagrid button { font: inherit; color: inherit; min-block-size: 2.5rem; max-inline-size: 100%; }
+.gt-datagrid input[type="search"], .gt-datagrid input[type="text"], .gt-datagrid input[type="date"], .gt-datagrid input[type="number"], .gt-datagrid select { border: 1px solid var(--_gtg-border); border-radius: .25rem; padding: .4rem .6rem; color: inherit; background: var(--_gtg-surface); }
+.gt-datagrid__button { border: 1px solid currentColor; border-radius: .25rem; padding: .4rem .75rem; color: inherit; background: var(--_gtg-surface); cursor: pointer; }
+.gt-datagrid a { color: var(--_gtg-link); text-decoration-thickness: .12em; text-underline-offset: .14em; }
+.gt-datagrid :focus-visible { outline: 3px solid var(--_gtg-focus); outline-offset: 2px; }
+.gt-datagrid__filter-options, .gt-datagrid__range { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; min-inline-size: 0; border: 1px solid var(--_gtg-border); border-radius: .25rem; padding: .5rem; }
 .gt-datagrid__summary { margin: .75rem 0; }
 .gt-datagrid__bulk { margin-block: .75rem; }
 .gt-datagrid__table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; }
 .gt-datagrid__caption { text-align: start; font-weight: 700; padding: .5rem; }
-.gt-datagrid__table th, .gt-datagrid__table td { border-block-end: 1px solid var(--gt-color-border, #9aa5b1); padding: .65rem .5rem; text-align: start; overflow-wrap: anywhere; vertical-align: top; }
-.gt-datagrid__table th { background: var(--gt-color-surface-muted, #eef1f4); }
+.gt-datagrid__table th, .gt-datagrid__table td { border-block-end: 1px solid var(--_gtg-border); padding: .65rem .5rem; text-align: start; overflow-wrap: anywhere; vertical-align: top; }
+.gt-datagrid__table th { color: var(--_gtg-text); background: var(--_gtg-muted); }
 .gt-datagrid__align-center { text-align: center !important; }
 .gt-datagrid__align-end { text-align: end !important; }
 .gt-datagrid__width-narrow { inline-size: 8rem; }
@@ -35,14 +42,14 @@
 .gt-datagrid__row-action { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-inline-end: .5rem; }
 .gt-datagrid__pagination { margin-block-start: 1rem; }
 .gt-datagrid__page-list { display: flex; flex-wrap: wrap; gap: .35rem; padding: 0; margin: 0; list-style: none; }
-.gt-datagrid__page-list a, .gt-datagrid__page-list span { display: inline-block; min-inline-size: 2.5rem; min-block-size: 2.5rem; padding: .5rem; text-align: center; border: 1px solid var(--gt-color-border, #657383); border-radius: .25rem; }
-.gt-datagrid__page-list [aria-current="page"] { color: var(--gt-color-surface, #fff); background: var(--gt-color-text, #1b2430); }
+.gt-datagrid__page-list a, .gt-datagrid__page-list span { display: inline-block; min-inline-size: 2.5rem; min-block-size: 2.5rem; padding: .5rem; text-align: center; border: 1px solid var(--_gtg-border); border-radius: .25rem; }
+.gt-datagrid__page-list [aria-current="page"] { color: var(--_gtg-surface); background: var(--_gtg-text); }
 
 @media (max-width: 48rem) {
   .gt-datagrid__table { table-layout: auto; }
   .gt-datagrid__table thead { position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   .gt-datagrid__table tbody { display: grid; gap: .75rem; }
-  .gt-datagrid__table tr { display: flex; flex-direction: column; min-inline-size: 0; border: 1px solid var(--gt-color-border, #9aa5b1); border-radius: .35rem; padding: .35rem .65rem; }
+  .gt-datagrid__table tr { display: flex; flex-direction: column; min-inline-size: 0; border: 1px solid var(--_gtg-border); border-radius: .35rem; padding: .35rem .65rem; }
   .gt-datagrid__table td { display: grid; grid-template-columns: minmax(5.5rem, 38%) minmax(0, 1fr); gap: .5rem; border: 0; padding: .35rem 0; text-align: start !important; }
   .gt-datagrid__table td[data-priority="0"] { order: 0; }
   .gt-datagrid__table td[data-priority="1"] { order: 1; }
@@ -67,5 +74,12 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  .gt-datagrid { color-scheme: dark; color: var(--gt-color-text, #f3f5f7); background: var(--gt-color-surface, #171b21); }
+  .gt-datagrid {
+    color-scheme: dark;
+    --_gtg-text: var(--gt-color-text, #f3f5f7);
+    --_gtg-surface: var(--gt-color-surface, #171b21);
+    --_gtg-border: var(--gt-color-border, #8d9aa8);
+    --_gtg-link: var(--gt-color-link, #8ab8ff);
+    --_gtg-focus: var(--gt-color-focus, #86c1ff);
+  }
 }
