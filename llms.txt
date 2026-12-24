@@ -1,5 +1,6 @@
 # GouveaTech DataGrid
 
+- Stable release: 0.1.0. Install with `composer require gouveatech/datagrid:0.1.0` from Packagist.
 - PHP 8.1–8.5 server-rendered data grids.
 - Stable runtime dependencies: gouveatech/datalayer ^0.2.0 and gouveatech/ui ^0.1.1.
 - Start with README.md and docs/ARCHITECTURE.md.

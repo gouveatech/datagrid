@@ -2,6 +2,8 @@
 
 `gouveatech/datagrid` renders accessible, server-paginated data sets as semantic HTML tables. It uses the stable `Page` contract from `gouveatech/datalayer` and the HTML safety primitives from `gouveatech/ui`.
 
+The first stable release is **0.1.0**. Install it from Packagist with `composer require gouveatech/datagrid:^0.1`.
+
 ## Requirements
 
 - PHP 8.1 through 8.5
@@ -9,7 +11,7 @@
 - PDO for DataLayer-backed queries
 
 ```sh
-composer require gouveatech/datagrid:^0.1
+composer require gouveatech/datagrid:0.1.0
 ```
 
 ## Quick start

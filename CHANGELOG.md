@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — unreleased candidate
+## [0.1.0] - 2026-12-24
 
 - Independent P2 audit (GT-FRAMEWORK-049) changes before the first release:
   - Grid ids no longer accept `_`, and definitions reject filters that would share a query parameter, so state of one grid or filter can no longer be read by another.
@@ -14,3 +14,7 @@
   - CSV neutralizes tab/CR-led and full-width formula cells and keeps plain decimals such as `-12.50`.
   - Dark theme: header cells, inputs, selects and buttons keep WCAG AA contrast with and without application tokens.
 - Add PHP-first grid definitions, DataLayer pagination, bounded in-memory fixtures, validated per-grid URL state, accessible server-rendered tables, POST action dispatch, optional UI Live frames and bounded authorized CSV streaming.
+
+### Documented limitation
+
+- DataLayer 0.2.0 has no explicit `LIKE ... ESCAPE` support. In database-backed search, `%` and `_` in a submitted term retain SQL wildcard meaning; this can broaden literal searches. The bound parameter remains safe from SQL injection. Portable literal substring search requires a future DataLayer API and regression coverage for SQLite, MySQL and PostgreSQL.

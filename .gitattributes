@@ -8,4 +8,8 @@
 /tests export-ignore
 /scripts export-ignore
 /phpunit.xml.dist export-ignore
+/phpunit.integration.xml.dist export-ignore
 /phpstan.neon export-ignore
+/composer.lock export-ignore
+/examples/browser-router.php export-ignore
+/examples/browser-fixture.css export-ignore

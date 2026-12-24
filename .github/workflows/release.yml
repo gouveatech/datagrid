@@ -1,0 +1,146 @@
+name: Publish stable release
+
+on:
+  push:
+    tags: ['v0.1.0']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing annotated release tag to publish (for example v0.1.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
+    name: Publish DataGrid ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.ref || inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate annotated tag and release metadata
+        run: |
+          set -euo pipefail
+          test "$TAG" = 'v0.1.0'
+          test "$(git cat-file -t "refs/tags/$TAG")" = 'tag'
+          tag_commit="$(git rev-parse "${TAG}^{commit}")"
+          if [ "$GITHUB_EVENT_NAME" = 'push' ]; then
+            test "$tag_commit" = "$GITHUB_SHA"
+          else
+            git merge-base --is-ancestor "$tag_commit" "$GITHUB_SHA"
+          fi
+          python3 - "$TAG" <<'PY'
+          import json
+          import re
+          import sys
+          from pathlib import Path
+
+          tag = sys.argv[1]
+          version = tag[1:]
+          composer = json.loads(Path('composer.json').read_text(encoding='utf-8'))
+          if composer.get('name') != 'gouveatech/datagrid':
+              raise SystemExit('Unexpected Composer package name')
+          changelog = Path('CHANGELOG.md').read_text(encoding='utf-8')
+          if not re.search(rf'^## \[{re.escape(version)}\] - \d{{4}}-\d{{2}}-\d{{2}}$', changelog, re.MULTILINE):
+              raise SystemExit(f'CHANGELOG.md has no dated section for {version}')
+          notes = Path('docs/RELEASE-NOTES-v0.1.0.md')
+          if not notes.is_file() or not notes.read_text(encoding='utf-8').strip():
+              raise SystemExit('Release notes are missing or empty')
+          print(f'Verified annotated {tag} for {composer["name"]}')
+          PY
+
+      - name: Build and inspect the distributed ZIP
+        id: archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip_name='gouveatech-datagrid-v0.1.0.zip'
+          prefix='gouveatech-datagrid-0.1.0/'
+          dist_dir="$RUNNER_TEMP/dist"
+          mkdir -p "$dist_dir"
+          git archive --format=zip --prefix="$prefix" "$TAG" -o "$dist_dir/$zip_name"
+          python3 - "$dist_dir/$zip_name" "$prefix" <<'PY'
+          import sys
+          import zipfile
+
+          archive, prefix = sys.argv[1:]
+          required = {
+              'composer.json', 'LICENSE', 'README.md', 'CHANGELOG.md', 'SECURITY.md', 'llms.txt',
+              'docs/ARCHITECTURE.md', 'docs/THREAT-MODEL.md', 'docs/ai/README.md',
+              'docs/RELEASE-NOTES-v0.1.0.md', 'resources/datagrid.css',
+              'examples/advanced-filters.php', 'examples/authorized-actions.php', 'examples/csv.php',
+              'examples/datalayer.php', 'examples/multitenant.php', 'examples/quickstart.php',
+              'examples/ui-live.php',
+          }
+          forbidden_parts = {'.github', '.gt-agentes', 'tests', 'scripts', 'vendor', 'node_modules', 'coverage'}
+          forbidden_names = {
+              'composer.lock', 'phpunit.xml.dist', 'phpunit.integration.xml.dist', 'phpstan.neon.dist',
+              'examples/browser-router.php', 'examples/browser-fixture.css',
+          }
+          with zipfile.ZipFile(archive) as package:
+              names = {name[len(prefix):] for name in package.namelist() if name.startswith(prefix) and not name.endswith('/')}
+          missing = sorted(required - names)
+          leaked = sorted(name for name in names if name in forbidden_names or forbidden_parts.intersection(name.split('/')))
+          public_examples = sorted(name for name in names if name.startswith('examples/') and name.endswith('.php'))
+          expected_examples = sorted(name for name in required if name.startswith('examples/'))
+          if missing or leaked or public_examples != expected_examples:
+              raise SystemExit(f'Distribution check failed; missing={missing}, excluded paths present={leaked}, examples={public_examples}')
+          print(f'Verified {len(names)} distributed files, seven public examples and export-ignore exclusions')
+          PY
+          (cd "$dist_dir" && sha256sum "$zip_name" > "$zip_name.sha256")
+          echo "zip=$dist_dir/$zip_name" >> "$GITHUB_OUTPUT"
+          echo "checksum=$dist_dir/$zip_name.sha256" >> "$GITHUB_OUTPUT"
+          echo "zip_name=$zip_name" >> "$GITHUB_OUTPUT"
+
+      - name: Create or verify the GitHub Release
+        env:
+          RELEASE_TAG: ${{ env.TAG }}
+          ZIP_PATH: ${{ steps.archive.outputs.zip }}
+          CHECKSUM_PATH: ${{ steps.archive.outputs.checksum }}
+          ZIP_NAME: ${{ steps.archive.outputs.zip_name }}
+        run: |
+          set -euo pipefail
+          release_json="$RUNNER_TEMP/release.json"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,body > "$release_json" 2>/dev/null; then
+            python3 - "$release_json" "$RELEASE_TAG" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          data = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
+          expected_notes = Path('docs/RELEASE-NOTES-v0.1.0.md').read_text(encoding='utf-8').strip()
+          if data.get('tagName') != sys.argv[2] or data.get('isDraft') or data.get('isPrerelease'):
+              raise SystemExit('Existing release has unexpected tag or status; it was left unchanged')
+          if data.get('body', '').strip() != expected_notes:
+              raise SystemExit('Existing release notes differ; the release was left unchanged')
+          PY
+            existing_dir="$RUNNER_TEMP/existing-release"
+            mkdir -p "$existing_dir"
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$existing_dir" --pattern "$ZIP_NAME" --pattern "$ZIP_NAME.sha256"
+            cmp "$ZIP_PATH" "$existing_dir/$ZIP_NAME"
+            cmp "$CHECKSUM_PATH" "$existing_dir/$ZIP_NAME.sha256"
+            echo 'Existing release assets match the verified tag archive; no asset was replaced.'
+            exit 0
+          fi
+          cp docs/RELEASE-NOTES-v0.1.0.md "$RUNNER_TEMP/release-notes.md"
+          gh release create "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title 'GouveaTech DataGrid 0.1.0' \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            "$ZIP_PATH" \
+            "$CHECKSUM_PATH"
