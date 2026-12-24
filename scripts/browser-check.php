@@ -167,13 +167,15 @@ JS);
 
     // 2. Keyboard: every control reached by Tab shows a visible focus indicator, in normal and forced colors.
     $tools->call('Emulation.setDeviceMetricsOverride', ['width' => 1280, 'height' => 900, 'deviceScaleFactor' => 1, 'mobile' => false]);
+    // A headless window may lack OS focus, in which case :focus never matches; emulate a focused page.
+    $tools->call('Emulation.setFocusEmulationEnabled', ['enabled' => true]);
     foreach (['normal' => [], 'forced colors' => [['name' => 'forced-colors', 'value' => 'active']]] as $mode => $features) {
         $tools->call('Emulation.setEmulatedMedia', ['media' => 'screen', 'features' => $features]);
         $tools->navigate($url . '?tenant=alpha&theme=light');
         $stops = [];
         for ($i = 0; $i < 60; $i++) {
             $tools->press('Tab');
-            $stop = $tools->evaluate("(() => { const el = document.activeElement; if (!el || !el.closest('.gt-datagrid')) return null; const s = getComputedStyle(el); return {tag: el.tagName, name: el.name || el.textContent.trim().slice(0, 20), visible: el.matches(':focus-visible') && s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2}; })()");
+            $stop = $tools->evaluate("(() => { const el = document.activeElement; if (!el || !el.closest('.gt-datagrid')) return null; const s = getComputedStyle(el); return {tag: el.tagName, name: el.name || el.textContent.trim().slice(0, 20), focusVisible: el.matches(':focus-visible'), outline: s.outlineStyle + ' ' + s.outlineWidth + ' ' + s.outlineColor, visible: el.matches(':focus-visible') && s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2}; })()");
             if (is_array($stop)) {
                 $stops[] = $stop;
             }
@@ -181,7 +183,7 @@ JS);
         $invisible = array_values(array_filter($stops, static fn (array $stop): bool => ($stop['visible'] ?? false) !== true));
         $tags = array_unique(array_map(static fn (array $stop): string => (string) ($stop['tag'] ?? ''), $stops));
         if (count($stops) < 20 || $invisible !== [] || array_diff(['INPUT', 'SELECT', 'BUTTON', 'A'], $tags) !== []) {
-            $fail('keyboard focus (' . $mode . ')', 'focus stops without a visible indicator or missing control types: ' . json_encode(['stops' => count($stops), 'invisible' => $invisible, 'tags' => $tags]));
+            $fail('keyboard focus (' . $mode . ')', 'focus stops without a visible indicator or missing control types: ' . json_encode(['stops' => count($stops), 'invisible' => array_slice($invisible, 0, 3), 'invisibleCount' => count($invisible), 'tags' => array_values($tags), 'hasFocus' => $tools->evaluate('document.hasFocus()')]));
         } else {
             $pass('keyboard focus (' . $mode . ')', ['stops' => count($stops), 'types' => array_values($tags)]);
         }
