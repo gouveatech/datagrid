@@ -1,0 +1,160 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: PHP ${{ matrix.php }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        php: ['8.1', '8.2', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, pdo_mysql, pdo_pgsql, pdo_sqlite, zip
+          coverage: none
+          tools: composer:v2
+      - name: Install stable dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Validate, lint, PHPUnit, PHPStan max and Composer audit
+        run: composer check
+      - name: Execute synthetic quickstart
+        run: php examples/quickstart.php
+      - name: Synthetic DataLayer pagination scale proof
+        if: matrix.os == 'ubuntu-latest' && matrix.php == '8.5'
+        run: php scripts/performance-check.php
+
+  database-integration:
+    name: PDO integration / SQLite, MySQL 8.4 and PostgreSQL 17
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: datagrid-test
+          MYSQL_DATABASE: datagrid
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdatagrid-test"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: datagrid
+          POSTGRES_PASSWORD: datagrid-test
+          POSTGRES_DB: datagrid
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U datagrid -d datagrid"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql, pdo_pgsql, pdo_sqlite, zip
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: PHPUnit against real MySQL and PostgreSQL services
+        run: composer test-databases
+        env:
+          GT_TEST_MYSQL_HOST: 127.0.0.1
+          GT_TEST_MYSQL_DATABASE: datagrid
+          GT_TEST_MYSQL_USER: root
+          GT_TEST_MYSQL_PASSWORD: datagrid-test
+          GT_TEST_PGSQL_HOST: 127.0.0.1
+          GT_TEST_PGSQL_DATABASE: datagrid
+          GT_TEST_PGSQL_USER: datagrid
+          GT_TEST_PGSQL_PASSWORD: datagrid-test
+
+  consumer:
+    name: Isolated Composer archive consumer / PHP ${{ matrix.php }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        php: ['8.1', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, pdo_sqlite, zip
+          coverage: none
+          tools: composer:v2
+      - name: Install package archive with only runtime dependencies
+        run: php scripts/consumer-check.php
+
+  browser:
+    name: Real Chrome responsive and accessibility checks / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: dom, pdo_sqlite, zip
+          coverage: none
+          tools: composer:v2
+      - uses: browser-actions/setup-chrome@v1
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Test seven widths, two themes, two tenants, keyboard, CSP, no-JS, reduced motion, forced colors and UI Live
+        run: php scripts/browser-check.php
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: datagrid-browser-${{ matrix.os }}
+          path: build/browser/
+          if-no-files-found: warn
+
+  code-audit:
+    name: Code Audit and Git metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Get pinned Code Audit release
+        run: git clone --quiet --depth 1 --branch v1.1.0 https://github.com/gouveatech/gouveatech-code-audit.git "$RUNNER_TEMP/gtaudit"
+      - name: Scan repository
+        run: python -X utf8 "$RUNNER_TEMP/gtaudit/gtaudit.py" scan . --fail-on low
+      - name: Check commit metadata
+        run: python -X utf8 "$RUNNER_TEMP/gtaudit/gtaudit.py" git-meta --range HEAD --config .github/gtaudit-policy.json --lang en

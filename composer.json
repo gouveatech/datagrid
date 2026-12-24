@@ -1,0 +1,56 @@
+{
+  "name": "gouveatech/datagrid",
+  "description": "Accessible, server-paginated PHP data grids with validated state, safe actions and incremental CSV export.",
+  "type": "library",
+  "license": "MIT",
+  "keywords": ["datagrid", "tables", "pagination", "accessibility", "php", "server-rendered"],
+  "homepage": "https://github.com/gouveatech/datagrid",
+  "authors": [{"name": "Angelo Gouvea", "homepage": "https://github.com/gouveatech"}],
+  "support": {
+    "issues": "https://github.com/gouveatech/datagrid/issues",
+    "source": "https://github.com/gouveatech/datagrid",
+    "security": "https://github.com/gouveatech/datagrid/security/policy"
+  },
+  "require": {
+    "php": ">=8.1 <8.6",
+    "gouveatech/datalayer": "^0.2.0",
+    "gouveatech/ui": "^0.1.1"
+  },
+  "require-dev": {
+    "ext-dom": "*",
+    "ext-pdo": "*",
+    "gouveatech/authorization": "^0.1.0",
+    "gouveatech/money": "^0.1.0",
+    "gouveatech/multitenant": "^0.1.0",
+    "gouveatech/security": "^0.1.0",
+    "gouveatech/ui-live": "^0.1.0",
+    "phpstan/phpstan": "^2.1",
+    "phpunit/phpunit": "^10.5"
+  },
+  "suggest": {
+    "gouveatech/authorization": "Use an application authorization adapter to revalidate each row for every action.",
+    "gouveatech/money": "Format exact Money values through a custom CellFormatterInterface.",
+    "gouveatech/multitenant": "Scope the DataLayer query factory and record lookup to the active tenant.",
+    "gouveatech/security": "Use the built-in SecurityCsrfVerifier adapter with CsrfProtector.",
+    "gouveatech/ui-live": "Wrap a rendered grid in a UI Live frame for progressive partial navigation."
+  },
+  "autoload": {"psr-4": {"GouveaTech\\DataGrid\\": "src/"}},
+  "autoload-dev": {"psr-4": {"GouveaTech\\DataGrid\\Tests\\": "tests/"}},
+  "scripts": {
+    "validate-metadata": "composer validate --strict",
+    "lint": "php scripts/lint.php",
+    "test": "phpunit --configuration phpunit.xml.dist --fail-on-skipped",
+    "test-databases": "phpunit --configuration phpunit.integration.xml.dist --fail-on-skipped",
+    "analyse": "phpstan analyse --no-progress --memory-limit=1G",
+    "security-audit": "composer audit",
+    "check": ["@validate-metadata", "@lint", "@test", "@analyse", "@security-audit"]
+  },
+  "config": {
+    "sort-packages": true,
+    "allow-plugins": {},
+    "platform-check": true,
+    "platform": {"php": "8.1.0"}
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}

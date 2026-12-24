@@ -1,0 +1,11 @@
+parameters:
+  level: max
+  bootstrapFiles:
+    - tests/bootstrap.php
+  paths:
+    - src
+    - tests
+  tmpDir: build/phpstan
+  checkUninitializedProperties: true
+  treatPhpDocTypesAsCertain: true
+  reportUnmatchedIgnoredErrors: true

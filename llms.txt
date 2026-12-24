@@ -1,0 +1,12 @@
+# GouveaTech DataGrid
+
+- PHP 8.1–8.5 server-rendered data grids.
+- Stable runtime dependencies: gouveatech/datalayer ^0.2.0 and gouveatech/ui ^0.1.1.
+- Start with README.md and docs/ARCHITECTURE.md.
+- Browser state is untrusted. GridDefinition allowlists columns, sort fields and filter values.
+- DataLayerDataSource requires a tenant-scoped QueryBuilder factory and uses Page pagination.
+- Actions require POST, CSRF verification, current-page selection, a fresh scoped lookup and per-record authorization.
+- CSV output is capped, streamed, formula-defended and requires per-cell authorization.
+- UI Live, Authorization, Multitenant and Money are optional integrations.
+- All primary interactions work without JavaScript.
+- Do not infer access control from visible UI state.

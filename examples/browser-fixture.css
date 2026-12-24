@@ -1,0 +1,8 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; min-block-size: 100%; }
+body { padding: 1rem; color: var(--gt-color-text); background: var(--gt-color-surface); font-family: Arial, sans-serif; }
+main { max-inline-size: 80rem; margin-inline: auto; }
+.tenant-alpha.theme-light { --gt-color-surface: #ffffff; --gt-color-text: #1b2430; --gt-color-border: #596979; --gt-color-link: #0645ad; --gt-color-focus: #005fcc; }
+.tenant-beta.theme-light { --gt-color-surface: #fffbeb; --gt-color-text: #332400; --gt-color-border: #65552c; --gt-color-link: #005a8b; --gt-color-focus: #005fcc; }
+.tenant-alpha.theme-dark { --gt-color-surface: #171b21; --gt-color-text: #f3f5f7; --gt-color-border: #a6b3c0; --gt-color-link: #85baff; --gt-color-focus: #86c1ff; }
+.tenant-beta.theme-dark { --gt-color-surface: #101f1a; --gt-color-text: #e2f7ed; --gt-color-border: #98b4a7; --gt-color-link: #73d7a4; --gt-color-focus: #89e4b6; }
