@@ -123,7 +123,10 @@ try {
   xssElement: Boolean(document.querySelector('#xss-probe')),
   unsafeLinks: [...document.querySelectorAll('a[href]')].filter((a) => !/^(https?:|\/|\?|#)/.test(a.getAttribute('href'))).length,
   duplicateIds: (() => { const seen = new Set(); const dup = []; for (const el of document.querySelectorAll('[id]')) { if (seen.has(el.id)) dup.push(el.id); seen.add(el.id); } return dup; })(),
-  roleGrid: document.querySelectorAll('[role=grid]').length
+  roleGrid: document.querySelectorAll('[role=grid]').length,
+  // Every internal theme variable must resolve (a cyclic or invalid var() silently drops borders, links and focus rings).
+  unresolved: (() => { const s = getComputedStyle(document.querySelector('.gt-datagrid')); return ['text', 'surface', 'muted', 'border', 'link', 'focus'].filter((n) => s.getPropertyValue('--gt-datagrid-' + n).trim() === ''); })(),
+  borderStyle: getComputedStyle(document.querySelector('.gt-datagrid')).borderTopStyle
 }))()
 JS);
                     $contrast = $tools->evaluate($contrastScript);
@@ -137,6 +140,9 @@ JS);
                     }
                     if (($contrast['ratio'] ?? 0) < 4.5) {
                         $fail($check, 'text contrast below 4.5:1: ' . json_encode($contrast));
+                    }
+                    if (($metrics['unresolved'] ?? ['?']) !== [] || ($metrics['borderStyle'] ?? '') !== 'solid') {
+                        $fail($check, 'theme variables did not resolve: ' . json_encode([$metrics['unresolved'] ?? null, $metrics['borderStyle'] ?? null]));
                     }
                     if (($metrics['frames'] ?? 0) !== 2 || ($metrics['inlineStyles'] ?? -1) !== 0 || ($metrics['roleGrid'] ?? -1) !== 0) {
                         $fail($check, 'UI Live frames, strict-CSP markup or native table semantics failed: ' . json_encode($metrics));
@@ -169,7 +175,12 @@ JS);
     $tools->call('Emulation.setDeviceMetricsOverride', ['width' => 1280, 'height' => 900, 'deviceScaleFactor' => 1, 'mobile' => false]);
     // A headless window may lack OS focus, in which case :focus never matches; emulate a focused page.
     $tools->call('Emulation.setFocusEmulationEnabled', ['enabled' => true]);
-    foreach (['normal' => [], 'forced colors' => [['name' => 'forced-colors', 'value' => 'active']]] as $mode => $features) {
+    $keyboardModes = [
+        'light' => [['name' => 'prefers-color-scheme', 'value' => 'light']],
+        'dark' => [['name' => 'prefers-color-scheme', 'value' => 'dark']],
+        'forced colors' => [['name' => 'prefers-color-scheme', 'value' => 'light'], ['name' => 'forced-colors', 'value' => 'active']],
+    ];
+    foreach ($keyboardModes as $mode => $features) {
         $tools->call('Emulation.setEmulatedMedia', ['media' => 'screen', 'features' => $features]);
         $tools->navigate($url . '?tenant=alpha&theme=light');
         $stops = [];
@@ -183,7 +194,7 @@ JS);
         $invisible = array_values(array_filter($stops, static fn (array $stop): bool => ($stop['visible'] ?? false) !== true));
         $tags = array_unique(array_map(static fn (array $stop): string => (string) ($stop['tag'] ?? ''), $stops));
         if (count($stops) < 20 || $invisible !== [] || array_diff(['INPUT', 'SELECT', 'BUTTON', 'A'], $tags) !== []) {
-            $fail('keyboard focus (' . $mode . ')', 'focus stops without a visible indicator or missing control types: ' . json_encode(['stops' => count($stops), 'invisible' => array_slice($invisible, 0, 3), 'invisibleCount' => count($invisible), 'tags' => array_values($tags), 'hasFocus' => $tools->evaluate('document.hasFocus()')]));
+            $fail('keyboard focus (' . $mode . ')', 'focus stops without a visible indicator or missing control types: ' . json_encode(['stops' => count($stops), 'invisible' => array_slice($invisible, 0, 3), 'invisibleCount' => count($invisible), 'tags' => array_values($tags), 'hasFocus' => $tools->evaluate('document.hasFocus()'), 'tokens' => $tools->evaluate("(() => { const s = getComputedStyle(document.querySelector('.gt-datagrid')); return ['--gt-datagrid-focus', '--gt-datagrid-text', '--gt-color-focus'].map((n) => n + '=' + s.getPropertyValue(n)).join(' '); })()")]));
         } else {
             $pass('keyboard focus (' . $mode . ')', ['stops' => count($stops), 'types' => array_values($tags)]);
         }
