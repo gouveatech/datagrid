@@ -10,6 +10,9 @@ use GouveaTech\Ui\Html\UrlPolicy;
 
 final class GridAction
 {
+    public readonly string $confirmationLabel;
+    public readonly bool $usesDefaultConfirmationLabel;
+
     /** @param Closure(array<int|string, mixed>): mixed $handler
      *  @param Closure(array<string, mixed>): bool|null $visibleWhen
      */
@@ -20,10 +23,12 @@ final class GridAction
         public readonly Closure $handler,
         public readonly bool $bulk = false,
         public readonly bool $destructive = false,
-        public readonly string $confirmationLabel = 'Confirm this action',
+        ?string $confirmationLabel = null,
         public readonly ?Closure $visibleWhen = null,
     ) {
-        if (!GridDefinition::isIdentifier($id) || strlen($label) > 200 || strlen($confirmationLabel) > 200) {
+        $this->usesDefaultConfirmationLabel = $confirmationLabel === null;
+        $this->confirmationLabel = $confirmationLabel ?? 'Confirm this action';
+        if (!GridDefinition::isIdentifier($id) || strlen($label) > 200 || strlen($this->confirmationLabel) > 200) {
             throw new InvalidDefinitionException('Grid action definition is invalid.');
         }
         if (preg_match('/\A(?:[A-Za-z][A-Za-z0-9+.-]*:|\/\/)/', $endpoint) === 1 || str_contains($endpoint, '#')) {

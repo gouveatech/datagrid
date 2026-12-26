@@ -100,23 +100,29 @@ try {
     $tools = $chrome->tools;
     $tools->openPage();
 
-    // 1. Layout, contrast, CSP, XSS and tenant matrix: 7 widths x 2 themes x 2 tenants x app/default tokens.
-    $widths = [320, 390, 768, 1024, 1280, 1440, 1920];
+    // 1. Layout, locale isolation, contrast, CSP, XSS and tenant matrix: 7 roadmap widths x 2 locales/themes/tenants/token modes.
+    $widths = [390, 768, 1024, 1280, 1366, 1440, 1920];
     foreach (['app', 'none'] as $tokens) {
+        foreach (['en-US', 'pt-BR'] as $locale) {
         foreach (['alpha', 'beta'] as $tenant) {
             foreach (['light', 'dark'] as $theme) {
                 foreach ($widths as $width) {
-                    $check = $tokens . '/' . $tenant . '/' . $theme . '/' . $width;
+                    $check = $tokens . '/' . $locale . '/' . $tenant . '/' . $theme . '/' . $width;
                     $tools->call('Emulation.setDeviceMetricsOverride', ['width' => $width, 'height' => 900, 'deviceScaleFactor' => 1, 'mobile' => false]);
                     $tools->call('Emulation.setEmulatedMedia', ['media' => 'screen', 'features' => [['name' => 'prefers-color-scheme', 'value' => $theme]]]);
                     $tools->scripts(true);
-                    $tools->navigate($url . '?tenant=' . $tenant . '&theme=' . $theme . '&tokens=' . $tokens);
+                    $tools->navigate($url . '?tenant=' . $tenant . '&theme=' . $theme . '&tokens=' . $tokens . '&locale=' . rawurlencode($locale));
                     $metrics = $tools->evaluate(<<<'JS'
 (() => ({
   width: innerWidth,
   scrollWidth: document.documentElement.scrollWidth,
   frames: document.querySelectorAll('[data-gt-frame]').length,
   tenantText: document.querySelector('#tenant-marker')?.textContent.trim() || '',
+  documentLocale: document.documentElement.lang,
+  gridSearchLabel: document.querySelector('#gtg-search-browser-grid')?.getAttribute('aria-label') || '',
+  gridPageSizeLabel: document.querySelector('label[for="gtg-size-browser-grid"]')?.textContent.trim() || '',
+  notesSearchLabel: document.querySelector('#gtg-search-browser-notes')?.getAttribute('aria-label') || '',
+  notesPageSizeLabel: document.querySelector('label[for="gtg-size-browser-notes"]')?.textContent.trim() || '',
   ids: [...document.querySelectorAll('.gt-datagrid input[name$="_record_id"]')].map((i) => i.value),
   rows: document.querySelectorAll('.gt-datagrid tbody tr').length,
   inlineStyles: document.querySelectorAll('[style]').length,
@@ -134,7 +140,7 @@ JS);
                         $fail($check, 'Chrome did not return layout metrics.');
                         continue;
                     }
-                    $report['matrix'][] = ['tokens' => $tokens, 'tenant' => $tenant, 'theme' => $theme, 'width' => $width, 'scrollWidth' => $metrics['scrollWidth'] ?? null, 'minimumContrast' => $contrast];
+                    $report['matrix'][] = ['tokens' => $tokens, 'locale' => $locale, 'tenant' => $tenant, 'theme' => $theme, 'width' => $width, 'scrollWidth' => $metrics['scrollWidth'] ?? null, 'minimumContrast' => $contrast];
                     if (($metrics['width'] ?? 0) !== $width || ($metrics['scrollWidth'] ?? PHP_INT_MAX) > $width) {
                         $fail($check, 'viewport mismatch or horizontal overflow: ' . json_encode($metrics));
                     }
@@ -155,19 +161,33 @@ JS);
                     if (($metrics['tenantText'] ?? '') !== 'Tenant ' . $tenant || $ids === [] || array_filter($ids, static fn (mixed $id): bool => !is_string($id) || $id[0] !== $prefix) !== []) {
                         $fail($check, 'records from another tenant or no records were rendered: ' . json_encode($ids));
                     }
+                    $notesLocale = $locale === 'pt-BR' ? 'en-US' : 'pt-BR';
+                    $expectedMainSearch = $locale === 'pt-BR' ? 'Buscar Synthetic tenant records' : 'Search Synthetic tenant records';
+                    $expectedMainSize = $locale === 'pt-BR' ? 'Linhas por página' : 'Rows per page';
+                    $expectedNotesSearch = $notesLocale === 'pt-BR' ? 'Buscar Synthetic tenant notes' : 'Search Synthetic tenant notes';
+                    $expectedNotesSize = $notesLocale === 'pt-BR' ? 'Linhas por página' : 'Rows per page';
+                    if (($metrics['documentLocale'] ?? '') !== $locale
+                        || ($metrics['gridSearchLabel'] ?? '') !== $expectedMainSearch
+                        || ($metrics['gridPageSizeLabel'] ?? '') !== $expectedMainSize
+                        || ($metrics['notesSearchLabel'] ?? '') !== $expectedNotesSearch
+                        || ($metrics['notesPageSizeLabel'] ?? '') !== $expectedNotesSize
+                    ) {
+                        $fail($check, 'locale-specific labels were mixed between concurrent grids: ' . json_encode($metrics));
+                    }
                     foreach ($tools->problems() as $problem) {
                         $fail($check, ($problem['kind'] ?? 'browser') . ' ' . ($problem['text'] ?? ''));
                     }
                     if ($width === 390 && $tokens === 'none') {
                         $shot = $tools->call('Page.captureScreenshot', ['format' => 'png', 'captureBeyondViewport' => true]);
                         $decodedShot = is_string($shot['data'] ?? null) ? base64_decode($shot['data'], true) : false;
-                        $screenshot = 'default-tokens-' . $tenant . '-' . $theme . '-390.png';
+                        $screenshot = 'default-tokens-' . $locale . '-' . $tenant . '-' . $theme . '-390.png';
                         if (is_string($decodedShot) && file_put_contents($output . '/' . $screenshot, $decodedShot) !== false) {
                             $report['screenshots'][] = $screenshot;
                         }
                     }
                 }
             }
+        }
         }
     }
 
@@ -213,14 +233,32 @@ JS);
 
     // 4. Without JavaScript: native GET filtering keeps its state, native POST actions are revalidated.
     $tools->scripts(false);
-    $tools->navigate($url . '?tenant=alpha&theme=light');
+    $tools->navigate($url . '?tenant=alpha&theme=light&locale=pt-BR');
     $tools->evaluate("(() => { const select = document.querySelector('select[name=\"gtg_browser-grid_f_state\"]'); select.value = 'paused'; select.form.requestSubmit(); return true; })()");
     $waitForLoad($tools);
-    $filtered = $tools->evaluate("({url: location.search, selected: document.querySelector('select[name=\"gtg_browser-grid_f_state\"]').value, states: [...document.querySelectorAll('#grid-alpha tbody td[data-label=State]')].map((td) => td.textContent.trim())})");
-    if (!is_array($filtered) || ($filtered['selected'] ?? '') !== 'paused' || !is_array($filtered['states'] ?? null) || $filtered['states'] === [] || array_unique($filtered['states']) !== ['paused']) {
+    $filtered = $tools->evaluate("({url: location.search, selected: document.querySelector('select[name=\"gtg_browser-grid_f_state\"]').value, states: [...document.querySelectorAll('#grid-alpha tbody td[data-label=State]')].map((td) => td.textContent.trim()), search: document.querySelector('#gtg-search-browser-grid')?.getAttribute('aria-label'), pageSize: document.querySelector('label[for=\"gtg-size-browser-grid\"]')?.textContent.trim()})");
+    if (!is_array($filtered) || ($filtered['selected'] ?? '') !== 'paused' || !is_array($filtered['states'] ?? null) || $filtered['states'] === [] || array_unique($filtered['states']) !== ['paused'] || !str_contains((string) ($filtered['url'] ?? ''), 'locale=pt-BR') || ($filtered['search'] ?? '') !== 'Buscar Synthetic tenant records' || ($filtered['pageSize'] ?? '') !== 'Linhas por página') {
         $fail('no-JS filter', json_encode($filtered) ?: 'no data');
     } else {
-        $pass('no-JS GET filter keeps its selected state', $filtered);
+        $pass('no-JS GET filter keeps its selected state and Brazilian Portuguese UI', $filtered);
+    }
+    $tools->navigate($url . '?tenant=alpha&theme=light&locale=pt-BR');
+    $tools->evaluate("document.querySelector('#grid-alpha .gt-datagrid__page-list a[aria-label=\"Página 2\"]')?.click(); true");
+    $waitForLoad($tools);
+    $page = $tools->evaluate("({url: location.search, current: document.querySelector('#grid-alpha [aria-current=page]')?.textContent.trim(), next: document.querySelector('#grid-alpha .gt-datagrid__page-list a[aria-label=\"Próxima página\"]')?.textContent.trim()})");
+    if (!is_array($page) || ($page['current'] ?? '') !== '2' || ($page['next'] ?? '') !== 'Próxima' || !str_contains((string) ($page['url'] ?? ''), 'locale=pt-BR')) {
+        $fail('no-JS localized pagination', json_encode($page) ?: 'no data');
+    } else {
+        $pass('no-JS pagination preserves locale and translated accessible labels', $page);
+    }
+    $tools->navigate($url . '?tenant=alpha&theme=light&locale=pt-BR');
+    $tools->evaluate("(() => { const input = document.querySelector('#gtg-search-browser-grid'); input.value = 'Mia'; input.form.requestSubmit(); return true; })()");
+    $waitForLoad($tools);
+    $search = $tools->evaluate("({url: location.search, rows: [...document.querySelectorAll('#grid-alpha tbody td[data-label=Name]')].map((td) => td.textContent.trim()), label: document.querySelector('#gtg-search-browser-grid')?.getAttribute('aria-label')})");
+    if (!is_array($search) || ($search['rows'] ?? []) !== ['Mia Example alpha'] || ($search['label'] ?? '') !== 'Buscar Synthetic tenant records' || !str_contains((string) ($search['url'] ?? ''), 'locale=pt-BR')) {
+        $fail('no-JS localized search', json_encode($search) ?: 'no data');
+    } else {
+        $pass('no-JS search preserves locale and translated accessible label', $search);
     }
     $tools->navigate($url . '?tenant=alpha&theme=light&gtg_browser-grid_page=2');
     $tools->evaluate("document.querySelector('#grid-alpha form.gt-datagrid__row-action button').click(); true");

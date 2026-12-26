@@ -130,7 +130,7 @@ jobs:
           tools: composer:v2
       - uses: browser-actions/setup-chrome@v1
       - run: composer install --no-interaction --prefer-dist --no-progress
-      - name: Test seven widths, two themes, two tenants, keyboard, CSP, no-JS, reduced motion, forced colors and UI Live
+      - name: Test seven widths, two locales/themes/tenants, keyboard, CSP, no-JS, reduced motion, forced colors and UI Live
         run: php scripts/browser-check.php
       - name: Upload browser evidence
         if: always()

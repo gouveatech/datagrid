@@ -113,7 +113,7 @@ while (@file_get_contents($url) === false) {
 $manifest = json_decode((string) file_get_contents($root . '/composer.json'), true, 32, JSON_THROW_ON_ERROR);
 $package = [
     'name' => $manifest['name'],
-    'version' => '0.1.0',
+    'version' => '0.1.1',
     'type' => $manifest['type'],
     'source' => ['type' => 'git', 'url' => 'https://github.com/gouveatech/datagrid.git', 'reference' => $gitReference],
     'dist' => ['type' => 'zip', 'url' => $url, 'reference' => $gitReference, 'shasum' => $archiveSha1],
@@ -183,7 +183,7 @@ $run = static function (array $arguments) use ($composerCommand, $consumer): str
     return trim((string) $stdout . (is_string($stderr) && $stderr !== '' ? "\n" . $stderr : ''));
 };
 
-echo $run(['require', 'gouveatech/datagrid:0.1.0', '--no-interaction', '--prefer-dist', '--no-progress']) . "\n";
+echo $run(['require', 'gouveatech/datagrid:0.1.1', '--no-interaction', '--prefer-dist', '--no-progress']) . "\n";
 echo $run(['validate', '--strict']) . "\n";
 echo $run(['audit', '--no-interaction']) . "\n";
 echo $run(['dump-autoload', '--classmap-authoritative', '--no-interaction']) . "\n";
@@ -195,14 +195,14 @@ foreach (array_merge($lock['packages'] ?? [], $lock['packages-dev'] ?? []) as $l
         break;
     }
 }
-if (!is_array($resolved) || ($resolved['version'] ?? null) !== '0.1.0'
+if (!is_array($resolved) || ($resolved['version'] ?? null) !== '0.1.1'
     || ($resolved['source']['reference'] ?? null) !== $gitReference
     || ($resolved['dist']['reference'] ?? null) !== $gitReference
     || ($resolved['dist']['shasum'] ?? null) !== $archiveSha1
 ) {
     throw new RuntimeException('The isolated consumer did not resolve the git archive and matching source/dist reference.');
 }
-foreach (['phpunit/phpunit', 'phpstan/phpstan', 'gouveatech/ui-live', 'gouveatech/authorization', 'gouveatech/multitenant', 'gouveatech/money', 'gouveatech/security'] as $devPackage) {
+foreach (['phpunit/phpunit', 'phpstan/phpstan', 'gouveatech/i18n', 'gouveatech/ui-live', 'gouveatech/authorization', 'gouveatech/multitenant', 'gouveatech/money', 'gouveatech/security'] as $devPackage) {
     foreach (array_merge($lock['packages'] ?? [], $lock['packages-dev'] ?? []) as $lockedPackage) {
         if (($lockedPackage['name'] ?? null) === $devPackage) {
             throw new RuntimeException('Development-only dependency entered the minimal consumer: ' . $devPackage);
@@ -213,12 +213,20 @@ file_put_contents($consumer . '/smoke.php', <<<'PHP'
 <?php
 require __DIR__ . '/vendor/autoload.php';
 $definition = (new \GouveaTech\DataGrid\GridBuilder('consumer', 'Consumer smoke'))
+    ->locale('pt-BR')
     ->column('name', 'Name', 'name')
     ->build();
 $grid = new \GouveaTech\DataGrid\DataGrid($definition, new \GouveaTech\DataGrid\ArrayDataSource([['id' => 1, 'name' => 'Synthetic']]));
 $html = (string) $grid->render();
-if (!str_contains($html, 'Synthetic') || !class_exists(\GouveaTech\DataLayer\Page::class)) {
+if (!str_contains($html, 'Synthetic') || !str_contains($html, 'Buscar Consumer smoke') || !str_contains($html, 'Linhas por página') || !class_exists(\GouveaTech\DataLayer\Page::class)) {
     throw new RuntimeException('Minimal consumer autoload or render smoke failed.');
+}
+$legacy = (new \GouveaTech\DataGrid\DataGrid(
+    (new \GouveaTech\DataGrid\GridBuilder('legacy', 'Legacy smoke'))->column('name', 'Name', 'name')->build(),
+    new \GouveaTech\DataGrid\ArrayDataSource([]),
+))->render();
+if (!str_contains((string) $legacy, 'Rows per page') || !str_contains((string) $legacy, 'No records match this view.')) {
+    throw new RuntimeException('The default English compatibility smoke failed.');
 }
 echo "minimal Composer consumer OK\n";
 PHP);

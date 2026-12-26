@@ -29,6 +29,8 @@ Search and filter values are parameters. Search uses SQL `LIKE` with `%term%`; w
 
 The renderer emits a captioned `<table>`, `<th scope="col">`, `aria-sort`, labels, a polite result summary, GET controls and bounded first/nearby/last plus previous/next pagination. It does not use `role="grid"`. `resources/datagrid.css` stacks the same table rows as cards on narrow viewports, orders cells by responsive priority and exposes cell labels visually while retaining table headers for assistive technology.
 
+Renderer messages are resolved from the immutable locale on each `GridDefinition`. `GridMessages` contains bounded built-in `en-US` and `pt-BR` catalogs and uses `GouveaTech\Ui\Html\Element` for final text/attribute escaping. There is no global locale state. An optional `gouveatech/i18n` `TranslatorInterface` can override the `datagrid` domain; a missing key falls back to the built-in catalog. DataGrid uses ordinary interpolation, not ICU plural formatting, so `ext-intl` is not needed. Application-owned titles, column/filter/option/action labels and explicit action confirmation labels remain unchanged.
+
 Forms and links work without JavaScript. Optional `UiLiveFrame` wraps the region in UI Live's frame contract. UI Live owns cancellation, replacement, focus and history; DataGrid adds no browser listeners.
 
 ## Optional integrations
@@ -38,6 +40,7 @@ Forms and links work without JavaScript. Optional `UiLiveFrame` wraps the region
 - **Security:** `SecurityCsrfVerifier` delegates to `CsrfProtector` when the optional package is installed.
 - **Money:** a custom formatter uses exact `Money` values; DataGrid does not cast money to float.
 - **UI Live:** optional frame wrapper.
+- **I18n:** an optional `TranslatorInterface` passed to `HtmlGridRenderer`; it can override built-in renderer messages without changing DataGrid's required dependencies.
 
 These packages are not mandatory runtime dependencies, avoiding cycles and keeping a minimal installation small.
 

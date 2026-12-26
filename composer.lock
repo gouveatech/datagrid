@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9d88370548c33aed1477f4d1a4e40cd4",
+    "content-hash": "8eea254c38017430ed70f86df1abb8f4",
     "packages": [
         {
             "name": "gouveatech/datalayer",
@@ -484,6 +484,69 @@
                 "source": "https://github.com/gouveatech/http"
             },
             "time": "2026-12-17T18:55:05+00:00"
+        },
+        {
+            "name": "gouveatech/i18n",
+            "version": "v0.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/gouveatech/i18n.git",
+                "reference": "07a7b946516234e3d630c06aab62e2d47717c406"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/gouveatech/i18n/zipball/07a7b946516234e3d630c06aab62e2d47717c406",
+                "reference": "07a7b946516234e3d630c06aab62e2d47717c406",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.1 <8.6"
+            },
+            "require-dev": {
+                "gouveatech/core": "^0.1.0",
+                "gouveatech/money": "^0.1.0",
+                "gouveatech/multitenant": "^0.1.0",
+                "gouveatech/mvc": "^0.1.0",
+                "gouveatech/validator": "^0.1.0",
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^10.5"
+            },
+            "suggest": {
+                "ext-intl": "Required for ICU plural rules and localized date, number, percent and currency formatting.",
+                "gouveatech/core": "Optional scoped ServiceProvider integration.",
+                "gouveatech/money": "Optional exact monetary values can be passed to the Money formatter without float conversion."
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "GouveaTech\\I18n\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Angelo Gouvea",
+                    "homepage": "https://github.com/gouveatech"
+                }
+            ],
+            "description": "A framework-agnostic internationalization library for the GouveaTech PHP Framework.",
+            "homepage": "https://github.com/gouveatech/i18n",
+            "keywords": [
+                "i18n",
+                "internationalization",
+                "locale",
+                "php",
+                "translations"
+            ],
+            "support": {
+                "issues": "https://github.com/gouveatech/i18n/issues",
+                "security": "https://github.com/gouveatech/i18n/security/policy",
+                "source": "https://github.com/gouveatech/i18n"
+            },
+            "time": "2026-12-21T23:50:43+00:00"
         },
         {
             "name": "gouveatech/money",

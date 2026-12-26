@@ -58,6 +58,23 @@ $definition = (new GridBuilder('customers', 'Customers'))
 echo (new DataGrid($definition, $source))->render($_GET, ['baseUrl' => '/customers']);
 ```
 
+## Localization
+
+The published 0.1.0 package keeps its English interface. The current, unreleased patch work adds per-grid `en-US` and `pt-BR` selection while preserving English as the default:
+
+```php
+$definition = (new GridBuilder('customers', 'Clientes'))
+    ->locale('pt-BR')
+    ->column('name', 'Nome', 'name')
+    ->build();
+```
+
+The locale is immutable on the built `GridDefinition`; separate grids can use different locales in the same request. Unsupported tags are rejected. Internal controls, summaries, pagination, default boolean-cell labels, action defaults and accessibility labels use the selected locale. Column, filter, option, action and title text remain application content. The full API and fallback contract are in [Internationalization](docs/INTERNATIONALIZATION.md).
+
+`gouveatech/i18n` is optional. Applications that install it can pass its `TranslatorInterface` implementation as the second `HtmlGridRenderer` constructor argument to override the built-in labels. Missing catalog entries fall back to DataGrid's built-in catalog. Basic labels do not use ICU or require `ext-intl`.
+
+The published Admin 0.1.0 adapter currently reconstructs `GridDefinition` without a locale setting. Admin needs its own compatible update to pass `pt-BR`; this DataGrid change alone does not claim to change the existing Admin UI.
+
 The browser can submit only declared grid IDs. The DataLayer adapter maps search, filter and sort input through the server-side definition, binds values, appends the configured identity field as a deterministic tie-breaker and calls `QueryBuilder::paginate()`. It never accepts SQL from query parameters.
 
 ## State and filters

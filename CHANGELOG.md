@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+- Add per-grid `en-US` and `pt-BR` interface localization, with built-in catalogs and `en-US` as the compatibility default.
+- Add optional `gouveatech/i18n` `TranslatorInterface` integration; it is not a runtime dependency and simple labels do not require `ext-intl`.
+- Localize renderer controls, result summaries, pagination, default destructive-action confirmations, default boolean-cell labels and accessible names while preserving consumer-defined labels and all form/state identifiers.
+- Expand synthetic Chrome coverage to both locales, two simultaneous grids, the seven roadmap viewport widths, and localized no-JavaScript search/filter/pagination.
+
 ## [0.1.0] - 2026-12-24
 
 - Independent P2 audit (GT-FRAMEWORK-049) changes before the first release:

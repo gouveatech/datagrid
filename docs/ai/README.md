@@ -12,4 +12,6 @@ Use the public contracts in `src/` and preserve the current separation between q
 - Do not turn custom HTML into `TrustedHtml` unless the application has safely constructed it.
 - Do not export hidden, sensitive or unauthorized values.
 - Keep behavior functional with scripts disabled.
+- Set a grid's language with `GridBuilder::locale('pt-BR'|'en-US')`; the built definition owns this setting. Do not add global locale state or translate consumer-owned business labels.
+- Treat `gouveatech/i18n` as optional. Keep built-in messages usable without it or `ext-intl`, and let `GouveaTech\Ui\Html\Element` escape translated strings and interpolation values.
 - Use synthetic records in tests.

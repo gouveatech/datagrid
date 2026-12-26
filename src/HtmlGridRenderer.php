@@ -9,12 +9,15 @@ use GouveaTech\Ui\Html\Attributes;
 use GouveaTech\Ui\Html\Element;
 use GouveaTech\Ui\Html\TrustedHtml;
 use GouveaTech\Ui\Html\UrlPolicy;
+use GouveaTech\I18n\Translation\TranslatorInterface;
 
 /** Semantic table with accessible GET controls, bounded page links and no-JavaScript POST action forms. */
 final class HtmlGridRenderer implements GridRendererInterface
 {
-    public function __construct(private readonly CellFormatterInterface $formatter = new DefaultCellFormatter())
-    {
+    public function __construct(
+        private readonly CellFormatterInterface $formatter = new DefaultCellFormatter(),
+        private readonly ?TranslatorInterface $translator = null,
+    ) {
     }
 
     /** @param array<string, mixed> $options */
@@ -22,6 +25,7 @@ final class HtmlGridRenderer implements GridRendererInterface
     {
         $definition = $query->definition;
         $state = $query->state;
+        $messages = new GridMessages($definition->locale, $this->translator);
         $baseUrl = $this->stringOption($options, 'baseUrl', '');
         if ($baseUrl !== '') {
             if (preg_match('/\A(?:[A-Za-z][A-Za-z0-9+.-]*:|\/\/)/', $baseUrl) === 1) {
@@ -49,18 +53,19 @@ final class HtmlGridRenderer implements GridRendererInterface
         $parts = [];
         $titleId = 'gtg-title-' . $definition->id;
         $parts[] = Element::render('h2', Attributes::of(['id' => $titleId, 'class' => 'gt-datagrid__title']), $definition->title);
-        $parts[] = $this->renderControls($query, $baseUrl, $parameters);
+        $parts[] = $this->renderControls($query, $baseUrl, $parameters, $messages);
         if ($hasBulk) {
-            $parts[] = $this->renderBulkForm($query, $csrfValue, $csrfField);
+            $parts[] = $this->renderBulkForm($query, $csrfValue, $csrfField, $messages);
         }
+        $summaryKey = $result->total === 1 ? 'summary.one' : 'summary.other';
         $parts[] = Element::render('p', Attributes::of([
             'class' => 'gt-datagrid__summary',
             'role' => 'status',
             'aria-live' => 'polite',
             'aria-atomic' => 'true',
-        ]), sprintf('%d records; page %d of %d.', $result->total, $result->page, max(1, $result->totalPages())));
-        $parts[] = $this->renderTable($query, $result, $visibleColumns, $hasBulk, $hasRowActions, $csrfValue, $csrfField, $options, $baseUrl, $parameters);
-        $parts[] = $this->renderPagination($query, $result, $baseUrl, $parameters);
+        ]), $messages->text($summaryKey, ['count' => $result->total, 'page' => $result->page, 'pages' => max(1, $result->totalPages())]));
+        $parts[] = $this->renderTable($query, $result, $visibleColumns, $hasBulk, $hasRowActions, $csrfValue, $csrfField, $options, $baseUrl, $parameters, $messages);
+        $parts[] = $this->renderPagination($query, $result, $baseUrl, $parameters, $messages);
 
         $content = Element::render('section', Attributes::of([
             'class' => 'gt-datagrid',
@@ -79,7 +84,7 @@ final class HtmlGridRenderer implements GridRendererInterface
     }
 
     /** @param array<mixed> $parameters */
-    private function renderControls(GridQuery $query, string $baseUrl, array $parameters): TrustedHtml
+    private function renderControls(GridQuery $query, string $baseUrl, array $parameters, GridMessages $messages): TrustedHtml
     {
         $definition = $query->definition;
         $state = $query->state;
@@ -96,14 +101,14 @@ final class HtmlGridRenderer implements GridRendererInterface
             }
             $parts[] = $this->hidden($name, $value);
         }
-        $parts[] = Element::render('input', Attributes::of(['type' => 'search', 'id' => 'gtg-search-' . $definition->id, 'name' => $prefix . 'q', 'value' => $state->search, 'maxlength' => $definition->maxSearchLength, 'aria-label' => 'Search ' . $definition->title]));
-        $parts[] = Element::render('label', Attributes::of(['for' => 'gtg-search-' . $definition->id]), 'Search');
+        $parts[] = Element::render('input', Attributes::of(['type' => 'search', 'id' => 'gtg-search-' . $definition->id, 'name' => $prefix . 'q', 'value' => $state->search, 'maxlength' => $definition->maxSearchLength, 'aria-label' => $messages->text('search.aria', ['title' => $definition->title])]));
+        $parts[] = Element::render('label', Attributes::of(['for' => 'gtg-search-' . $definition->id]), $messages->text('search.label'));
 
         foreach ($definition->filters as $filter) {
             $value = $state->filters[$filter->id] ?? null;
-            $parts[] = $this->filterControl($filter, $prefix, $value);
+            $parts[] = $this->filterControl($filter, $prefix, $value, $messages);
         }
-        $parts[] = Element::render('label', Attributes::of(['for' => 'gtg-size-' . $definition->id]), 'Rows per page');
+        $parts[] = Element::render('label', Attributes::of(['for' => 'gtg-size-' . $definition->id]), $messages->text('page_size.label'));
         $sizeOptions = [];
         foreach ($definition->pageSizes as $size) {
             $sizeOptions[] = Element::render('option', Attributes::of(['value' => $size, 'selected' => $size === $state->perPage]), (string) $size);
@@ -124,24 +129,24 @@ final class HtmlGridRenderer implements GridRendererInterface
             }
             if ($column->id === $primaryVisibleId) {
                 $parts[] = $this->hidden($prefix . 'v_' . $column->id, '1');
-                $parts[] = Element::render('span', Attributes::of(['class' => 'gt-datagrid__primary-column']), 'Always shown: ' . $column->label);
+                $parts[] = Element::render('span', Attributes::of(['class' => 'gt-datagrid__primary-column']), $messages->text('column.always_shown', ['label' => $column->label]));
                 continue;
             }
             $checked = $state->visibleColumns === null ? true : in_array($column->id, $state->visibleColumns, true);
             $parts[] = Element::render('label', Attributes::of(['class' => 'gt-datagrid__column-toggle']), TrustedHtml::join(
                 Element::render('input', Attributes::of(['type' => 'checkbox', 'name' => $prefix . 'v_' . $column->id, 'value' => '1', 'checked' => $checked])),
-                'Show ' . $column->label,
+                $messages->text('column.show', ['label' => $column->label]),
             ));
         }
-        $parts[] = Element::render('button', Attributes::of(['type' => 'submit', 'class' => 'gt-datagrid__button']), 'Apply');
+        $parts[] = Element::render('button', Attributes::of(['type' => 'submit', 'class' => 'gt-datagrid__button']), $messages->text('filters.apply'));
         $clear = $this->url($baseUrl, $this->otherParameters($parameters, $prefix));
-        $parts[] = Element::render('a', Attributes::of(['href' => $clear, 'class' => 'gt-datagrid__clear']), 'Clear grid filters');
+        $parts[] = Element::render('a', Attributes::of(['href' => $clear, 'class' => 'gt-datagrid__clear']), $messages->text('filters.clear'));
 
         return Element::render('form', Attributes::of(['class' => 'gt-datagrid__filters', 'method' => 'get', 'action' => $baseUrl === '' ? null : $baseUrl]), TrustedHtml::join(...$parts));
     }
 
     /** @param string|list<string>|array{0: string, 1: string}|null $value */
-    private function filterControl(GridFilter $filter, string $prefix, string|array|null $value): TrustedHtml
+    private function filterControl(GridFilter $filter, string $prefix, string|array|null $value, GridMessages $messages): TrustedHtml
     {
         $name = $prefix . 'f_' . $filter->id;
         $id = 'gtg-filter-' . $filter->id . '-' . substr(hash('sha256', $prefix), 0, 8);
@@ -166,20 +171,20 @@ final class HtmlGridRenderer implements GridRendererInterface
                 Element::render('fieldset', Attributes::of(['class' => 'gt-datagrid__range']),
                     TrustedHtml::join(
                         Element::render('legend', Attributes::none(), $filter->label),
-                        Element::render('label', Attributes::of(['for' => $id . '-from']), 'From'),
+                        Element::render('label', Attributes::of(['for' => $id . '-from']), $messages->text('filter.from')),
                         Element::render('input', Attributes::of(['type' => $rangeInputType, 'id' => $id . '-from', 'name' => $name . '_from', 'value' => $from, 'maxlength' => 200, 'step' => $rangeInputType === 'number' ? 'any' : null])),
-                        Element::render('label', Attributes::of(['for' => $id . '-to']), 'To'),
+                        Element::render('label', Attributes::of(['for' => $id . '-to']), $messages->text('filter.to')),
                         Element::render('input', Attributes::of(['type' => $rangeInputType, 'id' => $id . '-to', 'name' => $name . '_to', 'value' => $to, 'maxlength' => 200, 'step' => $rangeInputType === 'number' ? 'any' : null])),
                     ),
                 ),
             );
         }
         if (in_array($filter->kind, ['boolean', 'nullable', 'select'], true)) {
-            $choices = ['' => 'Any'];
+            $choices = ['' => $messages->text('filter.any')];
             if ($filter->kind === 'boolean') {
-                $choices += ['0' => 'No', '1' => 'Yes'];
+                $choices += ['0' => $messages->text('filter.no'), '1' => $messages->text('filter.yes')];
             } elseif ($filter->kind === 'nullable') {
-                $choices += ['null' => 'Is empty', 'not_null' => 'Has value'];
+                $choices += ['null' => $messages->text('filter.is_empty'), 'not_null' => $messages->text('filter.has_value')];
             } else {
                 $choices += $filter->options;
             }
@@ -204,7 +209,7 @@ final class HtmlGridRenderer implements GridRendererInterface
      * @param array<string, mixed> $options
      * @param array<mixed> $queryParameters
      */
-    private function renderTable(GridQuery $query, GridResult $result, array $columns, bool $hasBulk, bool $hasRowActions, ?string $csrfToken, string $csrfField, array $options, string $baseUrl, array $queryParameters): TrustedHtml
+    private function renderTable(GridQuery $query, GridResult $result, array $columns, bool $hasBulk, bool $hasRowActions, ?string $csrfToken, string $csrfField, array $options, string $baseUrl, array $queryParameters, GridMessages $messages): TrustedHtml
     {
         $definition = $query->definition;
         $primarySortId = array_key_first($query->state->sort);
@@ -213,7 +218,7 @@ final class HtmlGridRenderer implements GridRendererInterface
         }
         $header = [];
         if ($hasBulk) {
-            $header[] = Element::render('th', Attributes::of(['scope' => 'col']), 'Select');
+            $header[] = Element::render('th', Attributes::of(['scope' => 'col']), $messages->text('selection.column'));
         }
         foreach ($columns as $column) {
             $direction = $query->state->sort[$column->id] ?? null;
@@ -235,12 +240,12 @@ final class HtmlGridRenderer implements GridRendererInterface
                 $sortedState = $query->state->withSort(array_slice($sort, 0, 3, true));
                 $parameters = $this->otherParameters($queryParameters, 'gtg_' . $definition->id . '_') + $sortedState->toQueryParameters($definition);
                 $parameters['gtg_' . $definition->id . '_page'] = '1';
-                $label = Element::render('a', Attributes::of(['href' => $this->url($baseUrl, $parameters), 'aria-label' => 'Sort by ' . $column->label]), $column->label);
+                $label = Element::render('a', Attributes::of(['href' => $this->url($baseUrl, $parameters), 'aria-label' => $messages->text('sort.by', ['label' => $column->label])]), $column->label);
             }
             $header[] = Element::render('th', Attributes::of(['scope' => 'col', 'aria-sort' => $column->sortable ? $ariaSort : null, 'data-priority' => $column->responsivePriority, 'class' => 'gt-datagrid__align-' . $column->alignment . ' gt-datagrid__width-' . $column->width]), $label);
         }
         if ($hasRowActions) {
-            $header[] = Element::render('th', Attributes::of(['scope' => 'col']), 'Actions');
+            $header[] = Element::render('th', Attributes::of(['scope' => 'col']), $messages->text('actions.column'));
         }
         $rows = [];
         foreach ($result->items as $index => $record) {
@@ -248,8 +253,8 @@ final class HtmlGridRenderer implements GridRendererInterface
             if ($hasBulk) {
                 $id = $this->recordId($record, $options);
                 $formId = 'gtg-bulk-' . $definition->id;
-                $cells[] = Element::render('td', Attributes::of(['data-label' => 'Select', 'data-priority' => 0]), TrustedHtml::join(
-                    Element::render('input', Attributes::of(['type' => 'checkbox', 'name' => 'gtg_' . $definition->id . '_select_' . $index, 'value' => '1', 'form' => $formId, 'aria-label' => 'Select record ' . $id])),
+                $cells[] = Element::render('td', Attributes::of(['data-label' => $messages->text('selection.column'), 'data-priority' => 0]), TrustedHtml::join(
+                    Element::render('input', Attributes::of(['type' => 'checkbox', 'name' => 'gtg_' . $definition->id . '_select_' . $index, 'value' => '1', 'form' => $formId, 'aria-label' => $messages->text('selection.record', ['id' => $id])])),
                     $this->hidden('gtg_' . $definition->id . '_selected_id_' . $index, $id, $formId),
                 ));
             }
@@ -258,7 +263,7 @@ final class HtmlGridRenderer implements GridRendererInterface
                     $cells[] = Element::render('td', Attributes::of(['data-label' => $column->label, 'data-priority' => $column->responsivePriority, 'class' => 'gt-datagrid__cell-empty']), $column->emptyValue);
                     continue;
                 }
-                $cells[] = Element::render('td', Attributes::of(['data-label' => $column->label, 'data-priority' => $column->responsivePriority, 'class' => 'gt-datagrid__align-' . $column->alignment]), $this->formatter->format($column, $column->value($record), $record));
+                $cells[] = Element::render('td', Attributes::of(['data-label' => $column->label, 'data-priority' => $column->responsivePriority, 'class' => 'gt-datagrid__align-' . $column->alignment]), $this->formatCell($column, $record, $messages));
             }
             if ($hasRowActions) {
                 $actions = [];
@@ -266,14 +271,14 @@ final class HtmlGridRenderer implements GridRendererInterface
                     if ($action->bulk || !$action->isVisibleFor($record)) {
                         continue;
                     }
-                    $actions[] = $this->renderRowAction($query, $action, $record, $csrfToken, $csrfField, $options);
+                    $actions[] = $this->renderRowAction($query, $action, $record, $csrfToken, $csrfField, $options, $messages);
                 }
-                $cells[] = Element::render('td', Attributes::of(['data-label' => 'Actions', 'data-priority' => 4]), TrustedHtml::join(...$actions));
+                $cells[] = Element::render('td', Attributes::of(['data-label' => $messages->text('actions.column'), 'data-priority' => 4]), TrustedHtml::join(...$actions));
             }
             $rows[] = Element::render('tr', Attributes::none(), TrustedHtml::join(...$cells));
         }
         if ($rows === []) {
-            $rows[] = Element::render('tr', Attributes::none(), Element::render('td', Attributes::of(['colspan' => max(1, count($columns) + (int) $hasBulk + (int) $hasRowActions), 'class' => 'gt-datagrid__empty']), 'No records match this view.'));
+            $rows[] = Element::render('tr', Attributes::none(), Element::render('td', Attributes::of(['colspan' => max(1, count($columns) + (int) $hasBulk + (int) $hasRowActions), 'class' => 'gt-datagrid__empty']), $messages->text('results.empty')));
         }
         return Element::render('table', Attributes::of(['class' => 'gt-datagrid__table']), TrustedHtml::join(
             Element::render('caption', Attributes::of(['class' => 'gt-datagrid__caption']), $definition->title),
@@ -282,7 +287,7 @@ final class HtmlGridRenderer implements GridRendererInterface
         ));
     }
 
-    private function renderBulkForm(GridQuery $query, ?string $csrfToken, string $csrfField): TrustedHtml
+    private function renderBulkForm(GridQuery $query, ?string $csrfToken, string $csrfField, GridMessages $messages): TrustedHtml
     {
         if ($csrfToken === null) {
             throw new InvalidGridStateException('Bulk actions require a CSRF token.');
@@ -298,15 +303,15 @@ final class HtmlGridRenderer implements GridRendererInterface
         $parts = [
             $this->hidden($csrfField, (string) $csrfToken),
             ...$this->stateFields($query),
-            Element::render('label', Attributes::of(['for' => $id . '-action']), 'Bulk action'),
+            Element::render('label', Attributes::of(['for' => $id . '-action']), $messages->text('bulk.action')),
             Element::render('select', Attributes::of(['id' => $id . '-action', 'name' => 'gtg_' . $definition->id . '_action']), TrustedHtml::join(...$actions)),
-            Element::render('button', Attributes::of(['type' => 'submit', 'class' => 'gt-datagrid__button']), 'Apply to selected rows'),
+            Element::render('button', Attributes::of(['type' => 'submit', 'class' => 'gt-datagrid__button']), $messages->text('bulk.apply')),
         ];
         foreach ($definition->actions as $action) {
             if ($action->bulk && $action->destructive) {
                 $confirmId = $id . '-confirm-' . $action->id;
                 $parts[] = Element::render('input', Attributes::of(['type' => 'checkbox', 'id' => $confirmId, 'name' => 'gtg_' . $definition->id . '_confirmed', 'value' => '1', 'required' => true]));
-                $parts[] = Element::render('label', Attributes::of(['for' => $confirmId]), $action->confirmationLabel);
+                $parts[] = Element::render('label', Attributes::of(['for' => $confirmId]), $action->usesDefaultConfirmationLabel ? $messages->text('action.confirm_default') : $action->confirmationLabel);
                 break;
             }
         }
@@ -318,7 +323,7 @@ final class HtmlGridRenderer implements GridRendererInterface
      * @param array<string, mixed> $record
      * @param array<string, mixed> $options
      */
-    private function renderRowAction(GridQuery $query, GridAction $action, array $record, ?string $csrfToken, string $csrfField, array $options): TrustedHtml
+    private function renderRowAction(GridQuery $query, GridAction $action, array $record, ?string $csrfToken, string $csrfField, array $options, GridMessages $messages): TrustedHtml
     {
         if ($csrfToken === null) {
             throw new InvalidGridStateException('Row actions require a CSRF token.');
@@ -335,13 +340,13 @@ final class HtmlGridRenderer implements GridRendererInterface
         if ($action->destructive) {
             $confirmId = 'gtg-confirm-' . $query->definition->id . '-' . $action->id . '-' . substr(hash('sha256', $id), 0, 16);
             $parts[] = Element::render('input', Attributes::of(['type' => 'checkbox', 'id' => $confirmId, 'name' => $prefix . 'confirmed', 'value' => '1', 'required' => true]));
-            $parts[] = Element::render('label', Attributes::of(['for' => $confirmId]), $action->confirmationLabel);
+            $parts[] = Element::render('label', Attributes::of(['for' => $confirmId]), $action->usesDefaultConfirmationLabel ? $messages->text('action.confirm_default') : $action->confirmationLabel);
         }
         return Element::render('form', Attributes::of(['method' => 'post', 'action' => $action->endpoint, 'class' => 'gt-datagrid__row-action']), TrustedHtml::join(...$parts));
     }
 
     /** @param array<mixed> $parameters */
-    private function renderPagination(GridQuery $query, GridResult $result, string $baseUrl, array $parameters): TrustedHtml
+    private function renderPagination(GridQuery $query, GridResult $result, string $baseUrl, array $parameters, GridMessages $messages): TrustedHtml
     {
         $last = max(1, $result->totalPages());
         // A page beyond the end (stale link, rows deleted meanwhile) still offers a way back to real pages.
@@ -362,8 +367,8 @@ final class HtmlGridRenderer implements GridRendererInterface
             $target[$prefix . 'page'] = (string) min($result->page - 1, $last);
             $items[] = Element::render('li', Attributes::none(), Element::render('a', Attributes::of([
                 'href' => $this->url($baseUrl, $target),
-                'aria-label' => 'Previous page',
-            ]), 'Previous'));
+                'aria-label' => $messages->text('pagination.previous_aria'),
+            ]), $messages->text('pagination.previous')));
         }
         $previous = 0;
         foreach (array_values(array_unique($pages)) as $page) {
@@ -375,7 +380,7 @@ final class HtmlGridRenderer implements GridRendererInterface
             $items[] = Element::render('li', Attributes::none(), Element::render('a', Attributes::of([
                 'href' => $this->url($baseUrl, $target),
                 'aria-current' => $page === $result->page ? 'page' : null,
-                'aria-label' => 'Page ' . $page,
+                'aria-label' => $messages->text('pagination.page', ['page' => $page]),
             ]), (string) $page));
             $previous = $page;
         }
@@ -384,10 +389,26 @@ final class HtmlGridRenderer implements GridRendererInterface
             $target[$prefix . 'page'] = (string) ($result->page + 1);
             $items[] = Element::render('li', Attributes::none(), Element::render('a', Attributes::of([
                 'href' => $this->url($baseUrl, $target),
-                'aria-label' => 'Next page',
-            ]), 'Next'));
+                'aria-label' => $messages->text('pagination.next_aria'),
+            ]), $messages->text('pagination.next')));
         }
-        return Element::render('nav', Attributes::of(['class' => 'gt-datagrid__pagination', 'aria-label' => 'Grid pages']), Element::render('ul', Attributes::of(['class' => 'gt-datagrid__page-list']), TrustedHtml::join(...$items)));
+        return Element::render('nav', Attributes::of(['class' => 'gt-datagrid__pagination', 'aria-label' => $messages->text('pagination.navigation')]), Element::render('ul', Attributes::of(['class' => 'gt-datagrid__page-list']), TrustedHtml::join(...$items)));
+    }
+
+    /** @param array<string, mixed> $record */
+    private function formatCell(GridColumn $column, array $record, GridMessages $messages): TrustedHtml
+    {
+        $value = $column->value($record);
+        if ($this->formatter instanceof DefaultCellFormatter) {
+            return $this->formatter->formatWithBooleanLabel(
+                $column,
+                $value,
+                $record,
+                fn (bool $boolean): string => $messages->text($boolean ? 'value.boolean_yes' : 'value.boolean_no'),
+            );
+        }
+
+        return $this->formatter->format($column, $value, $record);
     }
 
     /** @return list<TrustedHtml> The grid state, so the action handler can rebuild the page the user saw. */

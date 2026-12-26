@@ -35,6 +35,7 @@ final class GridDefinition
         public readonly int $defaultPageSize = 25,
         public readonly int $maxPage = 1_000_000,
         public readonly int $maxSearchLength = 200,
+        public readonly string $locale = GridMessages::DEFAULT_LOCALE,
     ) {
         if (!self::isGridId($id) || strlen($title) > 200 || $columns === [] || count($columns) > 100) {
             throw new InvalidDefinitionException('Grid id, title or columns are invalid.');
@@ -106,6 +107,9 @@ final class GridDefinition
         }
         if ($maxPage < 1 || $maxPage > 1_000_000 || $maxSearchLength < 1 || $maxSearchLength > 200) {
             throw new InvalidDefinitionException('Grid state bounds are invalid.');
+        }
+        if (!GridMessages::isSupportedLocale($locale)) {
+            throw new InvalidDefinitionException('Grid locale is not supported; expected en-US or pt-BR.');
         }
     }
 

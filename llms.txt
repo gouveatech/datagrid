@@ -1,6 +1,9 @@
 # GouveaTech DataGrid
 
 - Stable release: 0.1.0. Install with `composer require gouveatech/datagrid:0.1.0` from Packagist.
+- Unreleased P1 work for a later 0.1.1 patch adds per-grid `GridBuilder::locale('pt-BR'|'en-US')`; default remains legacy `en-US`. Do not describe 0.1.1 as published.
+- `gouveatech/i18n` is optional. Built-in catalogs work without it or `ext-intl`; application labels and CSV data format stay unchanged.
+- Admin 0.1.0's grid factory does not forward locale yet; Admin needs its own update before claiming translated DataGrid controls.
 - PHP 8.1–8.5 server-rendered data grids.
 - Stable runtime dependencies: gouveatech/datalayer ^0.2.0 and gouveatech/ui ^0.1.1.
 - Start with README.md and docs/ARCHITECTURE.md.

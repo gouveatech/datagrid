@@ -22,6 +22,7 @@ final class GridBuilder
     /** @var list<int> */
     private array $pageSizes = [10, 25, 50, 100];
     private int $defaultPageSize = 25;
+    private string $locale = GridMessages::DEFAULT_LOCALE;
 
     public function __construct(private readonly string $id, private readonly string $title)
     {
@@ -65,9 +66,19 @@ final class GridBuilder
     /** @param Closure(array<int|string, mixed>): mixed $handler
      *  @param Closure(array<string, mixed>): bool|null $visibleWhen
      */
-    public function action(string $id, string $label, string $endpoint, Closure $handler, bool $bulk = false, bool $destructive = false, string $confirmationLabel = 'Confirm this action', ?Closure $visibleWhen = null): self
+    public function action(string $id, string $label, string $endpoint, Closure $handler, bool $bulk = false, bool $destructive = false, ?string $confirmationLabel = null, ?Closure $visibleWhen = null): self
     {
         $this->actions[] = new GridAction($id, $label, $endpoint, $handler, $bulk, $destructive, $confirmationLabel, $visibleWhen);
+        return $this;
+    }
+
+    /** Select the immutable language used for this grid's internal UI labels. */
+    public function locale(string $locale): self
+    {
+        if (!GridMessages::isSupportedLocale($locale)) {
+            throw new InvalidDefinitionException('Grid locale is not supported; expected en-US or pt-BR.');
+        }
+        $this->locale = $locale;
         return $this;
     }
 
@@ -94,6 +105,17 @@ final class GridBuilder
 
     public function build(): GridDefinition
     {
-        return new GridDefinition($this->id, $this->title, $this->columns, $this->filters, $this->actions, $this->searchFields, $this->defaultSort, $this->pageSizes, $this->defaultPageSize);
+        return new GridDefinition(
+            $this->id,
+            $this->title,
+            $this->columns,
+            $this->filters,
+            $this->actions,
+            $this->searchFields,
+            $this->defaultSort,
+            $this->pageSizes,
+            $this->defaultPageSize,
+            locale: $this->locale,
+        );
     }
 }

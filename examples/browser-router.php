@@ -46,6 +46,8 @@ $query = $path === '/actions' ? $_POST + $_GET : $_GET;
 $tenant = ($query['tenant'] ?? 'alpha') === 'beta' ? 'beta' : 'alpha';
 $theme = ($query['theme'] ?? 'light') === 'dark' ? 'dark' : 'light';
 $tokens = ($query['tokens'] ?? 'app') === 'none' ? 'none' : 'app';
+$requestedLocale = $query['locale'] ?? null;
+$locale = is_string($requestedLocale) && in_array($requestedLocale, ['en-US', 'pt-BR'], true) ? $requestedLocale : 'en-US';
 // Bounded artificial latency lets the browser check provoke out-of-order UI Live responses.
 $delay = (int) ($_GET['delay'] ?? 0);
 if ($delay > 0) {
@@ -66,6 +68,7 @@ foreach ($names as $index => $name) {
     ];
 }
 $definition = (new GridBuilder('browser-grid', 'Synthetic tenant records'))
+    ->locale($locale)
     ->column('name', 'Name', 'name', sortable: true, responsivePriority: 1)
     ->column('state', 'State', 'state', type: 'badge', responsivePriority: 2)
     ->column('note', 'Note', 'note', responsivePriority: 3)
@@ -77,7 +80,9 @@ $definition = (new GridBuilder('browser-grid', 'Synthetic tenant records'))
     ->action('archive', 'Archive', '/actions', static fn (array $record): string => 'archived ' . $record['id'], destructive: true, confirmationLabel: 'Confirm archive', visibleWhen: static fn (array $record): bool => $record['state'] === 'active')
     ->action('pause', 'Pause selected', '/actions', static fn (array $records): string => 'paused ' . count($records), bulk: true)
     ->build();
+$notesLocale = $locale === 'pt-BR' ? 'en-US' : 'pt-BR';
 $notesDefinition = (new GridBuilder('browser-notes', 'Synthetic tenant notes'))
+    ->locale($notesLocale)
     ->column('note', 'Note', 'note', sortable: true, responsivePriority: 1)
     ->pageSizes([4], 4)
     ->build();
@@ -100,7 +105,7 @@ if ($path === '/actions') {
     try {
         $result = $grid->handleAction($_POST, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $csrf, new CallbackRecordAuthorizer(static fn (): bool => true));
         $message = is_string($result->value) ? $result->value : 'done';
-        header('Location: /?tenant=' . $tenant . '&theme=' . $theme . '&done=' . rawurlencode($message), true, 303);
+        header('Location: /?tenant=' . $tenant . '&theme=' . $theme . '&locale=' . rawurlencode($locale) . '&done=' . rawurlencode($message), true, 303);
     } catch (Throwable $exception) {
         http_response_code(400);
         header('Content-Type: text/plain; charset=utf-8');
@@ -109,11 +114,11 @@ if ($path === '/actions') {
     return;
 }
 
-$baseUrl = '/?tenant=' . $tenant . '&theme=' . $theme . ($tokens === 'none' ? '&tokens=none' : '');
+$baseUrl = '/?tenant=' . $tenant . '&theme=' . $theme . '&locale=' . rawurlencode($locale) . ($tokens === 'none' ? '&tokens=none' : '');
 $done = is_string($_GET['done'] ?? null) ? substr($_GET['done'], 0, 80) : '';
 header('Content-Type: text/html; charset=utf-8');
 ?><!doctype html>
-<html lang="en">
+<html lang="<?= htmlspecialchars($locale, ENT_QUOTES, 'UTF-8') ?>">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
