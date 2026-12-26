@@ -1,0 +1,265 @@
+name: Published package regression
+
+# Installs gouveatech/datagrid from Packagist (never from this checkout) and runs the tag's suite, real databases,
+# real Chrome, the public functional proof with and without gouveatech/i18n, and the 0.1.0 output comparison.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_TAG: v0.1.1
+  RELEASE_VERSION: 0.1.1
+  RELEASE_SHA: a0c00ea7a14210ca157b71f8dff27c4309f7a483
+  COMPOSER_NO_INTERACTION: '1'
+
+jobs:
+  published-suite:
+    name: Tag suite on the Packagist package / PHP ${{ matrix.php }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        php: ['8.1', '8.2', '8.3', '8.4', '8.5']
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the helpers from main
+        uses: actions/checkout@v4
+        with:
+          path: helpers
+          sparse-checkout: .github/published
+          persist-credentials: false
+      - name: Check out the release tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          path: tag
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, pdo_sqlite, zip
+          coverage: none
+          tools: composer:v2
+      - name: Verify the tag commit
+        run: test "$(git -C tag rev-parse HEAD)" = "$RELEASE_SHA"
+      - name: Install the published package with the tag's development dependencies
+        run: |
+          set -euo pipefail
+          php helpers/.github/published/make-consumer.php consumer suite tag/composer.json
+          (cd consumer && composer update --prefer-dist --no-progress)
+          php helpers/.github/published/verify-install.php consumer "$RELEASE_VERSION" "$RELEASE_SHA" suite
+      - name: Compare the installed package with git archive of the tag
+        run: |
+          set -euo pipefail
+          mkdir expected
+          git -C tag archive --format=tar HEAD | tar -x -C expected
+          diff -r expected consumer/vendor/gouveatech/datagrid
+          echo "installed files: $(find expected -type f | wc -l), identical to git archive"
+      - name: Add the tag's tests and development scripts around the vendor package
+        run: |
+          set -euo pipefail
+          cp -R tag/tests tag/scripts consumer/
+          cp tag/phpunit.xml.dist tag/phpunit.integration.xml.dist consumer/
+          mkdir consumer/examples
+          cp consumer/vendor/gouveatech/datagrid/examples/*.php consumer/examples/
+          cd consumer
+          php -r 'require "vendor/autoload.php"; $f = str_replace("\\", "/", (new ReflectionClass(GouveaTech\DataGrid\GridBuilder::class))->getFileName()); if (!str_contains($f, "/vendor/gouveatech/datagrid/src/")) { fwrite(STDERR, "DataGrid not loaded from vendor: $f\n"); exit(1); } echo "DataGrid from $f\n";'
+      - name: Tag suite, standard autoload
+        working-directory: consumer
+        run: vendor/bin/phpunit --configuration phpunit.xml.dist --fail-on-skipped
+      - name: Tag suite, authoritative classmap
+        working-directory: consumer
+        run: |
+          composer dump-autoload --classmap-authoritative
+          vendor/bin/phpunit --configuration phpunit.xml.dist --fail-on-skipped
+      - name: Published examples and performance
+        working-directory: consumer
+        run: |
+          php examples/quickstart.php > /dev/null
+          php scripts/performance-check.php
+
+  published-databases:
+    name: Tag database suite on the Packagist package / SQLite, MySQL 8.4 and PostgreSQL 17
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: datagrid-test
+          MYSQL_DATABASE: datagrid
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdatagrid-test"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: datagrid
+          POSTGRES_PASSWORD: datagrid-test
+          POSTGRES_DB: datagrid
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U datagrid -d datagrid"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: helpers
+          sparse-checkout: .github/published
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          path: tag
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: dom, pdo_mysql, pdo_pgsql, pdo_sqlite, zip
+          coverage: none
+          tools: composer:v2
+      - name: Install the published package
+        run: |
+          set -euo pipefail
+          test "$(git -C tag rev-parse HEAD)" = "$RELEASE_SHA"
+          php helpers/.github/published/make-consumer.php consumer suite tag/composer.json
+          (cd consumer && composer update --prefer-dist --no-progress)
+          php helpers/.github/published/verify-install.php consumer "$RELEASE_VERSION" "$RELEASE_SHA" suite
+          cp -R tag/tests consumer/
+          cp tag/phpunit.integration.xml.dist consumer/
+      - name: PHPUnit against real MySQL and PostgreSQL services
+        working-directory: consumer
+        run: vendor/bin/phpunit --configuration phpunit.integration.xml.dist --fail-on-skipped
+        env:
+          GT_TEST_MYSQL_HOST: 127.0.0.1
+          GT_TEST_MYSQL_DATABASE: datagrid
+          GT_TEST_MYSQL_USER: root
+          GT_TEST_MYSQL_PASSWORD: datagrid-test
+          GT_TEST_PGSQL_HOST: 127.0.0.1
+          GT_TEST_PGSQL_DATABASE: datagrid
+          GT_TEST_PGSQL_USER: datagrid
+          GT_TEST_PGSQL_PASSWORD: datagrid-test
+
+  published-browser:
+    name: Real Chrome on the Packagist package / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: helpers
+          sparse-checkout: .github/published
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          path: tag
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: dom, pdo_sqlite, zip
+          coverage: none
+          tools: composer:v2
+      - uses: browser-actions/setup-chrome@v1
+      - name: Install the published package and the tag's browser fixture
+        run: |
+          set -euo pipefail
+          test "$(git -C tag rev-parse HEAD)" = "$RELEASE_SHA"
+          php helpers/.github/published/make-consumer.php consumer suite tag/composer.json
+          (cd consumer && composer update --prefer-dist --no-progress)
+          php helpers/.github/published/verify-install.php consumer "$RELEASE_VERSION" "$RELEASE_SHA" suite
+          cp -R tag/tests tag/scripts consumer/
+          mkdir consumer/examples
+          # Published examples and stylesheet come from the vendor package; only the synthetic router is from the tag.
+          cp consumer/vendor/gouveatech/datagrid/examples/*.php consumer/examples/
+          cp tag/examples/browser-router.php tag/examples/browser-fixture.css consumer/examples/
+          cp -R consumer/vendor/gouveatech/datagrid/resources consumer/resources
+      - name: Eight widths including 320 px, two locales/themes/tenants, keyboard, CSP, no-JS, forced colors and UI Live
+        working-directory: consumer
+        run: php scripts/browser-check.php
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: datagrid-published-browser-${{ matrix.os }}
+          path: consumer/build/browser/
+
+  published-consumer:
+    name: Public consumer / PHP ${{ matrix.php }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        php: ['8.1', '8.2', '8.3', '8.4', '8.5']
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: helpers
+          sparse-checkout: .github/published
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, zip
+          coverage: none
+          tools: composer:v2
+      - name: Require only gouveatech/datagrid 0.1.1 from Packagist
+        run: |
+          set -euo pipefail
+          php helpers/.github/published/make-consumer.php consumer minimal
+          (cd consumer && composer update --prefer-dist --no-progress && composer audit --locked)
+          php helpers/.github/published/verify-install.php consumer "$RELEASE_VERSION" "$RELEASE_SHA" minimal
+      - name: Functional proof without gouveatech/i18n (standard and authoritative autoload)
+        working-directory: consumer
+        env:
+          EXPECT_I18N: '0'
+        run: |
+          php ../helpers/.github/published/public-consumer.php
+          composer dump-autoload --classmap-authoritative
+          php ../helpers/.github/published/public-consumer.php
+      - name: Functional proof with gouveatech/i18n catalogs (standard and authoritative autoload)
+        working-directory: consumer
+        env:
+          EXPECT_I18N: '1'
+        run: |
+          composer require --prefer-dist --no-progress gouveatech/i18n:^0.1
+          php ../helpers/.github/published/verify-install.php . "$RELEASE_VERSION" "$RELEASE_SHA" suite
+          php ../helpers/.github/published/public-consumer.php
+          composer dump-autoload --classmap-authoritative
+          php ../helpers/.github/published/public-consumer.php
+      - name: Legacy output is byte-identical to the published 0.1.0
+        run: |
+          set -euo pipefail
+          php helpers/.github/published/make-consumer.php legacy legacy
+          (cd legacy && composer update --prefer-dist --no-progress)
+          old="$(cd legacy && php ../helpers/.github/published/legacy-render.php)"
+          new="$(cd consumer && php ../helpers/.github/published/legacy-render.php)"
+          echo "0.1.0: $old"
+          echo "0.1.1: $new"
+          test -n "$old" && test "$old" = "$new"
