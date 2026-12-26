@@ -9,14 +9,14 @@ use GouveaTech\Ui\Html\Attributes;
 use GouveaTech\Ui\Html\Element;
 use GouveaTech\Ui\Html\TrustedHtml;
 use GouveaTech\Ui\Html\UrlPolicy;
-use GouveaTech\I18n\Translation\TranslatorInterface;
+use GouveaTech\I18n\Catalog\CatalogLoaderInterface;
 
 /** Semantic table with accessible GET controls, bounded page links and no-JavaScript POST action forms. */
 final class HtmlGridRenderer implements GridRendererInterface
 {
     public function __construct(
         private readonly CellFormatterInterface $formatter = new DefaultCellFormatter(),
-        private readonly ?TranslatorInterface $translator = null,
+        private readonly ?CatalogLoaderInterface $catalogs = null,
     ) {
     }
 
@@ -25,7 +25,7 @@ final class HtmlGridRenderer implements GridRendererInterface
     {
         $definition = $query->definition;
         $state = $query->state;
-        $messages = new GridMessages($definition->locale, $this->translator);
+        $messages = new GridMessages($definition->locale, $this->catalogs);
         $baseUrl = $this->stringOption($options, 'baseUrl', '');
         if ($baseUrl !== '') {
             if (preg_match('/\A(?:[A-Za-z][A-Za-z0-9+.-]*:|\/\/)/', $baseUrl) === 1) {
@@ -399,13 +399,8 @@ final class HtmlGridRenderer implements GridRendererInterface
     private function formatCell(GridColumn $column, array $record, GridMessages $messages): TrustedHtml
     {
         $value = $column->value($record);
-        if ($this->formatter instanceof DefaultCellFormatter) {
-            return $this->formatter->formatWithBooleanLabel(
-                $column,
-                $value,
-                $record,
-                fn (bool $boolean): string => $messages->text($boolean ? 'value.boolean_yes' : 'value.boolean_no'),
-            );
+        if ($this->formatter instanceof LocalizedCellFormatterInterface) {
+            return $this->formatter->formatLocalized($column, $value, $record, $messages);
         }
 
         return $this->formatter->format($column, $value, $record);

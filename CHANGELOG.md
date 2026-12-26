@@ -3,9 +3,11 @@
 ## [Unreleased]
 
 - Add per-grid `en-US` and `pt-BR` interface localization, with built-in catalogs and `en-US` as the compatibility default.
-- Add optional `gouveatech/i18n` `TranslatorInterface` integration; it is not a runtime dependency and simple labels do not require `ext-intl`.
+- Add optional `gouveatech/i18n` `CatalogLoaderInterface` integration for exact-locale overrides of the `datagrid` domain; it is not a runtime dependency and the labels do not require `ext-intl`.
+- Add `LocalizedCellFormatterInterface`, so a formatter that decorates `DefaultCellFormatter` keeps the grid's localized boolean labels; `GridMessages` is public for that purpose.
 - Localize renderer controls, result summaries, pagination, default destructive-action confirmations, default boolean-cell labels and accessible names while preserving consumer-defined labels and all form/state identifiers.
-- Expand synthetic Chrome coverage to both locales, two simultaneous grids, the seven roadmap viewport widths, and localized no-JavaScript search/filter/pagination.
+- Expand synthetic Chrome coverage to both locales, two simultaneous grids, the seven roadmap viewport widths plus 320 px, and localized no-JavaScript search/filter/pagination.
+- Independent P2 audit (GT-FRAMEWORK-085) fixes before release: an application catalog for another locale (for example the en-US fallback of an I18n `Translator`) could replace the built-in pt-BR labels, so overrides are now read only for the grid's exact locale; blank catalog messages are rejected instead of producing empty labels and accessible names; and decorators of `DefaultCellFormatter` could not render localized booleans.
 
 ## [0.1.0] - 2026-12-24
 

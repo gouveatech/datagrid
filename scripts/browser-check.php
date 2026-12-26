@@ -100,8 +100,9 @@ try {
     $tools = $chrome->tools;
     $tools->openPage();
 
-    // 1. Layout, locale isolation, contrast, CSP, XSS and tenant matrix: 7 roadmap widths x 2 locales/themes/tenants/token modes.
-    $widths = [390, 768, 1024, 1280, 1366, 1440, 1920];
+    // 1. Layout, locale isolation, contrast, CSP, XSS and tenant matrix: the 7 roadmap widths plus the 320 px width
+    //    homologated for 0.1.0 (longer pt-BR labels must not overflow it) x 2 locales/themes/tenants/token modes.
+    $widths = [320, 390, 768, 1024, 1280, 1366, 1440, 1920];
     foreach (['app', 'none'] as $tokens) {
         foreach (['en-US', 'pt-BR'] as $locale) {
         foreach (['alpha', 'beta'] as $tenant) {

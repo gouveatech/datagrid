@@ -6,16 +6,21 @@ namespace GouveaTech\DataGrid;
 
 use GouveaTech\DataGrid\Exception\InvalidDefinitionException;
 use GouveaTech\DataGrid\Exception\InvalidGridStateException;
-use GouveaTech\I18n\Exception\MissingTranslationException;
-use GouveaTech\I18n\Translation\TranslatorInterface;
+use GouveaTech\I18n\Catalog\Catalog;
+use GouveaTech\I18n\Catalog\CatalogLoaderInterface;
 use LogicException;
 
-/** @internal Small built-in labels for the grid UI; application content remains consumer-owned. */
+/**
+ * The built-in labels of one grid's interface, in that grid's locale; application content remains consumer-owned.
+ *
+ * An optional I18n catalog loader may override a message for the exact same locale. The lookup never follows another
+ * locale's catalog, so an application's English fallback cannot replace the built-in Brazilian Portuguese labels.
+ */
 final class GridMessages
 {
     public const DEFAULT_LOCALE = 'en-US';
+    public const DOMAIN = 'datagrid';
 
-    private const DOMAIN = 'datagrid';
     private const MAX_TRANSLATED_MESSAGE_BYTES = 65536;
 
     /** @var array<string, array<string, string>> */
@@ -91,9 +96,12 @@ final class GridMessages
         ],
     ];
 
+    private bool $catalogLoaded = false;
+    private ?Catalog $catalog = null;
+
     public function __construct(
-        private readonly string $locale,
-        private readonly ?TranslatorInterface $translator = null,
+        public readonly string $locale = self::DEFAULT_LOCALE,
+        private readonly ?CatalogLoaderInterface $catalogs = null,
     ) {
         if (!self::isSupportedLocale($locale)) {
             throw new InvalidDefinitionException('Grid locale is not supported; expected en-US or pt-BR.');
@@ -105,27 +113,22 @@ final class GridMessages
         return isset(self::CATALOGS[$locale]);
     }
 
+    /** @return list<string> The message keys an application catalog may override in the `datagrid` domain. */
+    public static function keys(): array
+    {
+        return array_keys(self::CATALOGS[self::DEFAULT_LOCALE]);
+    }
+
     /** @param array<string, int|string> $parameters */
     public function text(string $key, array $parameters = []): string
     {
-        $template = self::CATALOGS[$this->locale][$key] ?? self::CATALOGS[self::DEFAULT_LOCALE][$key] ?? null;
+        $template = self::CATALOGS[$this->locale][$key] ?? null;
         if (!is_string($template)) {
             throw new LogicException('A built-in DataGrid translation key is not defined.');
         }
-
-        if ($this->translator !== null) {
-            try {
-                $translated = $this->translator->translate($key, $parameters, self::DOMAIN, $this->locale);
-            } catch (MissingTranslationException) {
-                $translated = $key;
-            }
-
-            if ($translated !== $key) {
-                if (strlen($translated) > self::MAX_TRANSLATED_MESSAGE_BYTES || preg_match('//u', $translated) !== 1) {
-                    throw new InvalidGridStateException('Grid translations must be valid UTF-8 and no longer than 65536 bytes.');
-                }
-                return $translated;
-            }
+        $override = $this->override($key);
+        if ($override !== null) {
+            $template = $override;
         }
 
         $replacements = [];
@@ -133,6 +136,35 @@ final class GridMessages
             $replacements['{' . $name . '}'] = (string) $value;
         }
 
+        // One pass: a value that itself contains "{label}" is never substituted again.
         return strtr($template, $replacements);
+    }
+
+    /** A missing catalog or key is a legitimate absence; any loader or catalog error is surfaced unchanged. */
+    private function override(string $key): ?string
+    {
+        if ($this->catalogs === null) {
+            return null;
+        }
+        if (!$this->catalogLoaded) {
+            $this->catalog = $this->catalogs->load($this->locale, self::DOMAIN);
+            $this->catalogLoaded = true;
+        }
+        $value = $this->catalog?->find($key);
+        if ($value === null) {
+            return null;
+        }
+        if (!is_string($value)) {
+            throw new InvalidGridStateException('Grid catalog entries must be plain messages, not plural maps.');
+        }
+        if (strlen($value) > self::MAX_TRANSLATED_MESSAGE_BYTES || preg_match('//u', $value) !== 1) {
+            throw new InvalidGridStateException('Grid translations must be valid UTF-8 and no longer than 65536 bytes.');
+        }
+        // A blank label would leave a control or an accessible name without text.
+        if (preg_match('/[^\s\p{Z}\p{Cc}\p{Cf}]/u', $value) !== 1) {
+            throw new InvalidGridStateException('Grid translations cannot be blank.');
+        }
+
+        return $value;
     }
 }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace GouveaTech\DataGrid;
 
-use Closure;
 use DateTimeInterface;
 use GouveaTech\Ui\Html\Attributes;
 use GouveaTech\Ui\Html\Element;
@@ -12,19 +11,16 @@ use GouveaTech\Ui\Html\TrustedHtml;
 use GouveaTech\Ui\Html\UrlPolicy;
 use Stringable;
 
-final class DefaultCellFormatter implements CellFormatterInterface
+final class DefaultCellFormatter implements LocalizedCellFormatterInterface
 {
-    /** @param array<string, mixed> $record */
+    /** Formats with the legacy en-US labels, exactly as 0.1.0 did. @param array<string, mixed> $record */
     public function format(GridColumn $column, mixed $value, array $record): TrustedHtml
     {
-        return $this->formatWithBooleanLabel($column, $value, $record, static fn (bool $boolean): string => $boolean ? 'Yes' : 'No');
+        return $this->formatLocalized($column, $value, $record, new GridMessages());
     }
 
-    /** @param array<string, mixed> $record
-     *  @param Closure(bool): string $booleanLabel
-     *  @internal Used by HtmlGridRenderer to apply the definition's locale without changing CellFormatterInterface.
-     */
-    public function formatWithBooleanLabel(GridColumn $column, mixed $value, array $record, Closure $booleanLabel): TrustedHtml
+    /** @param array<string, mixed> $record */
+    public function formatLocalized(GridColumn $column, mixed $value, array $record, GridMessages $messages): TrustedHtml
     {
         if ($column->formatter !== null) {
             $formatted = ($column->formatter)($value, $record);
@@ -35,20 +31,20 @@ final class DefaultCellFormatter implements CellFormatterInterface
         }
         if ($column->type === 'link') {
             if ($column->linkUrl === null) {
-                return TrustedHtml::text(self::text($value, $booleanLabel));
+                return TrustedHtml::text(self::text($value, $messages));
             }
             $url = ($column->linkUrl)($record);
             if (!is_string($url) || !UrlPolicy::isAllowed($url)) {
-                return TrustedHtml::text(self::text($value, $booleanLabel));
+                return TrustedHtml::text(self::text($value, $messages));
             }
-            return Element::render('a', Attributes::of(['href' => $url, 'class' => 'gt-datagrid__link']), self::text($value, $booleanLabel));
+            return Element::render('a', Attributes::of(['href' => $url, 'class' => 'gt-datagrid__link']), self::text($value, $messages));
         }
         if ($column->type === 'badge' || $column->type === 'status') {
-            return Element::render('span', Attributes::of(['class' => 'gt-datagrid__badge']), self::text($value, $booleanLabel));
+            return Element::render('span', Attributes::of(['class' => 'gt-datagrid__badge']), self::text($value, $messages));
         }
         if ($column->type === 'boolean') {
             $boolean = $value === true || $value === 1 || $value === '1';
-            return TrustedHtml::text($booleanLabel($boolean));
+            return TrustedHtml::text(self::booleanLabel($boolean, $messages));
         }
         if ($value instanceof DateTimeInterface) {
             return TrustedHtml::text($value->format($column->type === 'date' ? 'Y-m-d' : 'Y-m-d H:i:s'));
@@ -56,17 +52,21 @@ final class DefaultCellFormatter implements CellFormatterInterface
         if ($column->type === 'percent' && (is_int($value) || is_float($value) || is_string($value)) && is_numeric($value)) {
             return TrustedHtml::text((string) $value . '%');
         }
-        return TrustedHtml::text(self::text($value, $booleanLabel));
+        return TrustedHtml::text(self::text($value, $messages));
     }
 
-    /** @param Closure(bool): string $booleanLabel */
-    private static function text(mixed $value, Closure $booleanLabel): string
+    private static function booleanLabel(bool $value, GridMessages $messages): string
+    {
+        return $messages->text($value ? 'value.boolean_yes' : 'value.boolean_no');
+    }
+
+    private static function text(mixed $value, GridMessages $messages): string
     {
         if (is_string($value) || is_int($value) || is_float($value)) {
             return (string) $value;
         }
         if (is_bool($value)) {
-            return $booleanLabel($value);
+            return self::booleanLabel($value, $messages);
         }
         if ($value instanceof Stringable) {
             return (string) $value;

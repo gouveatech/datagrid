@@ -71,7 +71,7 @@ $definition = (new GridBuilder('customers', 'Clientes'))
 
 The locale is immutable on the built `GridDefinition`; separate grids can use different locales in the same request. Unsupported tags are rejected. Internal controls, summaries, pagination, default boolean-cell labels, action defaults and accessibility labels use the selected locale. Column, filter, option, action and title text remain application content. The full API and fallback contract are in [Internationalization](docs/INTERNATIONALIZATION.md).
 
-`gouveatech/i18n` is optional. Applications that install it can pass its `TranslatorInterface` implementation as the second `HtmlGridRenderer` constructor argument to override the built-in labels. Missing catalog entries fall back to DataGrid's built-in catalog. Basic labels do not use ICU or require `ext-intl`.
+`gouveatech/i18n` is optional. Applications that install it can pass a `CatalogLoaderInterface` as the second `HtmlGridRenderer` constructor argument (`catalogs:`) to override built-in labels for the grid's exact locale; another locale's catalog is never consulted, and missing entries use DataGrid's built-in catalog. A formatter that decorates `DefaultCellFormatter` can implement `LocalizedCellFormatterInterface` to keep localized boolean labels. The labels do not use ICU or require `ext-intl`.
 
 The published Admin 0.1.0 adapter currently reconstructs `GridDefinition` without a locale setting. Admin needs its own compatible update to pass `pt-BR`; this DataGrid change alone does not claim to change the existing Admin UI.
 

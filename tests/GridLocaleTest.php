@@ -13,9 +13,6 @@ use GouveaTech\DataGrid\Exception\InvalidDefinitionException;
 use GouveaTech\Ui\Html\TrustedHtml;
 use GouveaTech\I18n\Catalog\ArrayCatalogLoader;
 use GouveaTech\I18n\Locale\LocaleContext;
-use GouveaTech\I18n\Translation\MissingTranslationBehavior;
-use GouveaTech\I18n\Translation\Translator;
-use GouveaTech\I18n\Translation\TranslatorConfig;
 use PHPUnit\Framework\TestCase;
 
 final class GridLocaleTest extends TestCase
@@ -132,17 +129,13 @@ final class GridLocaleTest extends TestCase
         self::assertStringNotContainsString('Não</td>', $html);
     }
 
-    public function testTranslatorIsOptionalAndFallsBackToBuiltInCatalogPerGrid(): void
+    public function testCatalogLoaderIsOptionalAndFallsBackToBuiltInCatalogPerGrid(): void
     {
         $localeContext = new LocaleContext();
-        $translator = new Translator(
-            new ArrayCatalogLoader(['pt-BR' => ['datagrid' => ['search' => ['label' => 'Pesquisar agora']]]]),
-            $localeContext,
-            new TranslatorConfig(missingBehavior: MissingTranslationBehavior::THROW_EXCEPTION),
-        );
-        $renderer = new HtmlGridRenderer(translator: $translator);
+        $renderer = new HtmlGridRenderer(catalogs: new ArrayCatalogLoader(['pt-BR' => ['datagrid' => ['search' => ['label' => 'Pesquisar agora']]]]));
         $portuguese = '';
         $english = '';
+        // An ambient I18n locale must not influence the grid; only the definition's locale does.
         $localeContext->run('en-US', function () use ($renderer, &$portuguese, &$english): void {
             $portuguese = (string) (new DataGrid($this->basicDefinition('pt-BR'), new ArrayDataSource([]), $renderer))->render();
             $english = (string) (new DataGrid($this->basicDefinition(), new ArrayDataSource([]), $renderer))->render();
@@ -152,19 +145,17 @@ final class GridLocaleTest extends TestCase
         self::assertStringContainsString('Linhas por página', $portuguese, 'Missing catalog entries use the built-in locale catalog.');
         self::assertStringContainsString('Rows per page', $english);
         self::assertStringNotContainsString('Linhas por página', $english, 'One grid locale cannot leak into another.');
+        self::assertStringNotContainsString('Pesquisar agora', $english);
     }
 
     public function testTranslationAndConsumerInterpolationAreEscapedAsText(): void
     {
-        $translator = new Translator(
-            new ArrayCatalogLoader(['pt-BR' => ['datagrid' => ['search' => ['aria' => 'Buscar {title} & <script>{count}</script>']]]]),
-            new LocaleContext(),
-        );
+        $catalogs = new ArrayCatalogLoader(['pt-BR' => ['datagrid' => ['search' => ['aria' => 'Buscar {title} & <script>{count}</script>']]]]);
         $definition = (new GridBuilder('safe', 'Pedidos "<img src=x onerror=alert(1)>"'))
             ->locale('pt-BR')
             ->column('name', 'Nome', 'name')
             ->build();
-        $html = (string) (new DataGrid($definition, new ArrayDataSource([]), new HtmlGridRenderer(translator: $translator)))->render();
+        $html = (string) (new DataGrid($definition, new ArrayDataSource([]), new HtmlGridRenderer(catalogs: $catalogs)))->render();
 
         self::assertStringContainsString('&lt;script&gt;', $html);
         self::assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $html);

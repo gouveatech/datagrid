@@ -14,4 +14,5 @@ Use the public contracts in `src/` and preserve the current separation between q
 - Keep behavior functional with scripts disabled.
 - Set a grid's language with `GridBuilder::locale('pt-BR'|'en-US')`; the built definition owns this setting. Do not add global locale state or translate consumer-owned business labels.
 - Treat `gouveatech/i18n` as optional. Keep built-in messages usable without it or `ext-intl`, and let `GouveaTech\Ui\Html\Element` escape translated strings and interpolation values.
+- Read application overrides only for the grid's exact locale through `CatalogLoaderInterface`; never resolve them through a translator fallback chain, which can put another language into a pt-BR grid. Reject blank messages and let loader errors surface.
 - Use synthetic records in tests.
