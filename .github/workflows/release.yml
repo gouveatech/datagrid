@@ -2,11 +2,11 @@ name: Publish stable release
 
 on:
   push:
-    tags: ['v0.1.0']
+    tags: ['v0.1.0', 'v0.1.1']
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing annotated release tag to publish (for example v0.1.0)
+        description: Existing annotated release tag to publish (for example v0.1.1)
         required: true
         type: string
 
@@ -35,7 +35,7 @@ jobs:
       - name: Validate annotated tag and release metadata
         run: |
           set -euo pipefail
-          test "$TAG" = 'v0.1.0'
+          case "$TAG" in v0.1.0|v0.1.1) ;; *) echo "Unsupported release tag $TAG"; exit 1 ;; esac
           test "$(git cat-file -t "refs/tags/$TAG")" = 'tag'
           tag_commit="$(git rev-parse "${TAG}^{commit}")"
           if [ "$GITHUB_EVENT_NAME" = 'push' ]; then
@@ -57,10 +57,33 @@ jobs:
           changelog = Path('CHANGELOG.md').read_text(encoding='utf-8')
           if not re.search(rf'^## \[{re.escape(version)}\] - \d{{4}}-\d{{2}}-\d{{2}}$', changelog, re.MULTILINE):
               raise SystemExit(f'CHANGELOG.md has no dated section for {version}')
-          notes = Path('docs/RELEASE-NOTES-v0.1.0.md')
+          notes = Path(f'docs/RELEASE-NOTES-{tag}.md')
           if not notes.is_file() or not notes.read_text(encoding='utf-8').strip():
               raise SystemExit('Release notes are missing or empty')
           print(f'Verified annotated {tag} for {composer["name"]}')
+          PY
+
+      - name: Verify the tag keeps the independently approved code
+        if: ${{ env.TAG == 'v0.1.1' }}
+        env:
+          APPROVED_SHA: 9e5be4c9b18fc58bbc6c87a94ea88960e815f727
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$APPROVED_SHA" "$TAG"
+          git diff --exit-code --stat "$APPROVED_SHA" "$TAG" -- src tests resources examples scripts \
+            composer.lock phpunit.xml.dist phpunit.integration.xml.dist phpstan.neon .gitattributes
+          python3 - "$APPROVED_SHA" "$TAG" <<'PY'
+          import json
+          import subprocess
+          import sys
+
+          def manifest(ref):
+              data = json.loads(subprocess.check_output(['git', 'show', f'{ref}:composer.json']))
+              data.pop('suggest', None)
+              return data
+          if manifest(sys.argv[1]) != manifest(sys.argv[2]):
+              raise SystemExit('composer.json changed beyond the suggest descriptions')
+          print('Functional code, tests and Composer constraints match the approved SHA')
           PY
 
       - name: Build and inspect the distributed ZIP
@@ -68,17 +91,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          zip_name='gouveatech-datagrid-v0.1.0.zip'
-          prefix='gouveatech-datagrid-0.1.0/'
+          zip_name="gouveatech-datagrid-${TAG}.zip"
+          prefix="gouveatech-datagrid-${TAG#v}/"
           dist_dir="$RUNNER_TEMP/dist"
           mkdir -p "$dist_dir"
           git archive --format=zip --prefix="$prefix" "$TAG" -o "$dist_dir/$zip_name"
-          python3 - "$dist_dir/$zip_name" "$prefix" <<'PY'
+          python3 - "$dist_dir/$zip_name" "$prefix" "$TAG" <<'PY'
           import sys
           import zipfile
 
-          archive, prefix = sys.argv[1:]
+          archive, prefix, tag = sys.argv[1:]
           required = {
+              f'docs/RELEASE-NOTES-{tag}.md',
               'composer.json', 'LICENSE', 'README.md', 'CHANGELOG.md', 'SECURITY.md', 'llms.txt',
               'docs/ARCHITECTURE.md', 'docs/THREAT-MODEL.md', 'docs/ai/README.md',
               'docs/RELEASE-NOTES-v0.1.0.md', 'resources/datagrid.css',
@@ -86,6 +110,10 @@ jobs:
               'examples/datalayer.php', 'examples/multitenant.php', 'examples/quickstart.php',
               'examples/ui-live.php',
           }
+          if tag != 'v0.1.0':
+              required |= {
+                  'docs/INTERNATIONALIZATION.md', 'src/GridMessages.php', 'src/LocalizedCellFormatterInterface.php',
+              }
           forbidden_parts = {'.github', '.gt-agentes', 'tests', 'scripts', 'vendor', 'node_modules', 'coverage'}
           forbidden_names = {
               'composer.lock', 'phpunit.xml.dist', 'phpunit.integration.xml.dist', 'phpstan.neon.dist',
@@ -122,7 +150,7 @@ jobs:
           from pathlib import Path
 
           data = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
-          expected_notes = Path('docs/RELEASE-NOTES-v0.1.0.md').read_text(encoding='utf-8').strip()
+          expected_notes = Path(f'docs/RELEASE-NOTES-{sys.argv[2]}.md').read_text(encoding='utf-8').strip()
           if data.get('tagName') != sys.argv[2] or data.get('isDraft') or data.get('isPrerelease'):
               raise SystemExit('Existing release has unexpected tag or status; it was left unchanged')
           if data.get('body', '').strip() != expected_notes:
@@ -136,11 +164,12 @@ jobs:
             echo 'Existing release assets match the verified tag archive; no asset was replaced.'
             exit 0
           fi
-          cp docs/RELEASE-NOTES-v0.1.0.md "$RUNNER_TEMP/release-notes.md"
+          cp "docs/RELEASE-NOTES-$RELEASE_TAG.md" "$RUNNER_TEMP/release-notes.md"
           gh release create "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
-            --title 'GouveaTech DataGrid 0.1.0' \
+            --latest \
+            --title "GouveaTech DataGrid ${RELEASE_TAG#v}" \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             "$ZIP_PATH" \
             "$CHECKSUM_PATH"

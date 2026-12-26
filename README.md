@@ -2,7 +2,7 @@
 
 `gouveatech/datagrid` renders accessible, server-paginated data sets as semantic HTML tables. It uses the stable `Page` contract from `gouveatech/datalayer` and the HTML safety primitives from `gouveatech/ui`.
 
-The first stable release is **0.1.0**. Install it from Packagist with `composer require gouveatech/datagrid:^0.1`.
+The current stable release is **0.1.1**, a compatible patch of the first release, 0.1.0. It adds per-grid `en-US`/`pt-BR` interface localization; English remains the default. Install it from Packagist with `composer require gouveatech/datagrid:^0.1.1`.
 
 ## Requirements
 
@@ -11,8 +11,10 @@ The first stable release is **0.1.0**. Install it from Packagist with `composer 
 - PDO for DataLayer-backed queries
 
 ```sh
-composer require gouveatech/datagrid:0.1.0
+composer require gouveatech/datagrid:0.1.1
 ```
+
+Neither `gouveatech/i18n` nor `ext-intl` is required. Version 0.1.0 remains available and immutable; it has the English-only interface.
 
 ## Quick start
 
@@ -60,7 +62,7 @@ echo (new DataGrid($definition, $source))->render($_GET, ['baseUrl' => '/custome
 
 ## Localization
 
-The published 0.1.0 package keeps its English interface. The current, unreleased patch work adds per-grid `en-US` and `pt-BR` selection while preserving English as the default:
+Since 0.1.1, each grid selects its own interface language, `en-US` or `pt-BR`. English remains the default, so a 0.1.0 grid renders byte for byte the same in 0.1.1. Version 0.1.0 has the English-only interface.
 
 ```php
 $definition = (new GridBuilder('customers', 'Clientes'))
@@ -73,7 +75,7 @@ The locale is immutable on the built `GridDefinition`; separate grids can use di
 
 `gouveatech/i18n` is optional. Applications that install it can pass a `CatalogLoaderInterface` as the second `HtmlGridRenderer` constructor argument (`catalogs:`) to override built-in labels for the grid's exact locale; another locale's catalog is never consulted, and missing entries use DataGrid's built-in catalog. A formatter that decorates `DefaultCellFormatter` can implement `LocalizedCellFormatterInterface` to keep localized boolean labels. The labels do not use ICU or require `ext-intl`.
 
-The published Admin 0.1.0 adapter currently reconstructs `GridDefinition` without a locale setting. Admin needs its own compatible update to pass `pt-BR`; this DataGrid change alone does not claim to change the existing Admin UI.
+Known limitations: only the exact `en-US` and `pt-BR` tags are accepted; CSV export stays data-oriented (`Yes`/`No`); an explicitly supplied confirmation label is application text and is not translated. Admin 0.1.0 reconstructs `GridDefinition` without the locale and passes its own English default confirmation, so its grids stay in English until a later Admin release; installing DataGrid 0.1.1 alone does not change the Admin UI.
 
 The browser can submit only declared grid IDs. The DataLayer adapter maps search, filter and sort input through the server-side definition, binds values, appends the configured identity field as a deterministic tie-breaker and calls `QueryBuilder::paginate()`. It never accepts SQL from query parameters.
 

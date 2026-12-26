@@ -34,7 +34,7 @@
     "gouveatech/multitenant": "Scope the DataLayer query factory and record lookup to the active tenant.",
     "gouveatech/security": "Use the built-in SecurityCsrfVerifier adapter with CsrfProtector.",
     "gouveatech/ui-live": "Wrap a rendered grid in a UI Live frame for progressive partial navigation.",
-    "gouveatech/i18n": "Provide application-managed translations through TranslatorInterface; DataGrid remains usable without it."
+    "gouveatech/i18n": "Override built-in grid labels for the grid's exact locale through an I18n CatalogLoaderInterface; DataGrid renders en-US and pt-BR without it."
   },
   "autoload": {"psr-4": {"GouveaTech\\DataGrid\\": "src/"}},
   "autoload-dev": {"psr-4": {"GouveaTech\\DataGrid\\Tests\\": "tests/"}},

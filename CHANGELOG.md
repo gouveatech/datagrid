@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.1] - 2026-12-26
+
+Compatible patch release. The default `en-US` output of 0.1.0 grids is unchanged.
 
 - Add per-grid `en-US` and `pt-BR` interface localization, with built-in catalogs and `en-US` as the compatibility default.
 - Add optional `gouveatech/i18n` `CatalogLoaderInterface` integration for exact-locale overrides of the `datagrid` domain; it is not a runtime dependency and the labels do not require `ext-intl`.

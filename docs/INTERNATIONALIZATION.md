@@ -1,6 +1,6 @@
 # DataGrid internationalization
 
-> This documents the unreleased change (P1 GT-FRAMEWORK-084, audited and corrected in P2 GT-FRAMEWORK-085) prepared for a later compatible patch release. Packagist 0.1.0 remains the current public version until the separate release and public-consumer missions complete.
+> Available since **0.1.1** (implemented in GT-FRAMEWORK-084, audited and corrected in GT-FRAMEWORK-085). Version 0.1.0 has the English-only interface.
 
 ## Select a locale per grid
 
@@ -63,4 +63,4 @@ The P2 audit proved, in a disposable consumer of Admin 0.1.0 with this DataGrid 
 
 The locale constructor argument is appended after existing `GridDefinition` parameters, the builder method is additive, and `HtmlGridRenderer` retains its existing first formatter parameter while adding an optional second catalog loader. `LocalizedCellFormatterInterface` is a new, opt-in interface; `CellFormatterInterface` is unchanged. Existing builders and renderers default to the same English UI. Existing string confirmation labels remain accepted and retain their text.
 
-This documentation describes the unreleased working tree only. It does not declare a 0.1.1 tag, GitHub Release or Packagist publication.
+Upgrade from 0.1.0 with `composer require gouveatech/datagrid:^0.1.1`. No call site changes are needed; grids that never call `locale()` keep the 0.1.0 English output.
