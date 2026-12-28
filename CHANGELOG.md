@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.1] - 2026-12-28
+
+- Copyright notice corrected to the rights holder: Angelo Gouvêa Alves da Silva. License terms are unchanged.
+- PHP code, APIs and behavior are unchanged.
+
 ## [0.2.0] - 2026-12-28
 
 - The license is now source-available under MIT + Commons Clause 1.0 + GouveaTech Commercial Integration and

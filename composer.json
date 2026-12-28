@@ -5,7 +5,7 @@
   "license": "(MIT AND LicenseRef-GouveaTech-Source-Available-1.0)",
   "keywords": ["datagrid", "tables", "pagination", "accessibility", "php", "server-rendered"],
   "homepage": "https://github.com/gouveatech/datagrid",
-  "authors": [{"name": "Angelo Gouvea", "homepage": "https://github.com/gouveatech"}],
+  "authors": [{"name": "Angelo Gouvêa Alves da Silva", "homepage": "https://github.com/gouveatech"}],
   "support": {
     "issues": "https://github.com/gouveatech/datagrid/issues",
     "source": "https://github.com/gouveatech/datagrid",
