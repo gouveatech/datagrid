@@ -2,7 +2,7 @@
   "name": "gouveatech/datagrid",
   "description": "Accessible, server-paginated PHP data grids with validated state, safe actions and incremental CSV export.",
   "type": "library",
-  "license": "MIT",
+  "license": "(MIT AND LicenseRef-GouveaTech-Source-Available-1.0)",
   "keywords": ["datagrid", "tables", "pagination", "accessibility", "php", "server-rendered"],
   "homepage": "https://github.com/gouveatech/datagrid",
   "authors": [{"name": "Angelo Gouvea", "homepage": "https://github.com/gouveatech"}],
@@ -13,8 +13,8 @@
   },
   "require": {
     "php": ">=8.1 <8.6",
-    "gouveatech/datalayer": "^0.2.0",
-    "gouveatech/ui": "^0.1.1"
+    "gouveatech/datalayer": "^0.2.0 || ^0.3.0",
+    "gouveatech/ui": "^0.1.1 || ^0.2.0"
   },
   "require-dev": {
     "ext-dom": "*",

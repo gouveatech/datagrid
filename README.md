@@ -2,7 +2,7 @@
 
 `gouveatech/datagrid` renders accessible, server-paginated data sets as semantic HTML tables. It uses the stable `Page` contract from `gouveatech/datalayer` and the HTML safety primitives from `gouveatech/ui`.
 
-The current stable release is **0.1.1**, a compatible patch of the first release, 0.1.0. It adds per-grid `en-US`/`pt-BR` interface localization; English remains the default. Install it from Packagist with `composer require gouveatech/datagrid:^0.1.1`.
+The current stable release is **0.2.0**, the source-available release of the code of 0.1.1, a compatible patch of 0.1.0. It adds per-grid `en-US`/`pt-BR` interface localization; English remains the default. Install it from Packagist with `composer require gouveatech/datagrid:^0.2`.
 
 ## Requirements
 
@@ -128,4 +128,8 @@ The CI also runs an isolated Composer consumer, browser checks in Chrome, an aut
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Starting with `v0.2.0`, this package is source-available under the MIT License, Commons Clause 1.0 and
+GouveaTech Commercial Integration and Attribution Addendum 1.0. It permits free use, modification and
+integration into commercial software and SaaS, and restricts selling or hosting the package itself or a
+substantially equivalent derivative. The published `v0.1.0` and `v0.1.1` releases remain under their original MIT terms. This is not an
+OSI-approved open source license. See [LICENSE](LICENSE).

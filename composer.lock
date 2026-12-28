@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8eea254c38017430ed70f86df1abb8f4",
+    "content-hash": "5636940e2275430eb292f9e232ea88fd",
     "packages": [
         {
             "name": "gouveatech/datalayer",

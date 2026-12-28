@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0] - 2026-12-28
+
+- The license is now source-available under MIT + Commons Clause 1.0 + GouveaTech Commercial Integration and
+  Attribution Addendum 1.0. The published `v0.1.0` and `v0.1.1` releases remain under their original MIT terms.
+- Composer requirements now accept the source-available releases of: `gouveatech/datalayer` ^0.2.0 || ^0.3.0, `gouveatech/ui` ^0.1.1 || ^0.2.0.
+- PHP code, APIs and behavior are unchanged.
+
 ## [0.1.1] - 2026-12-26
 
 Compatible patch release. The default `en-US` output of 0.1.0 grids is unchanged.
